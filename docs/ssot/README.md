@@ -11,6 +11,7 @@
 | DEV-A／DEV-B 模式、完整候選與授權 | [審核協議](../../dev-workflow/references/review-protocol.md) |
 | 主代理代審（預設）／同任務委託／DEV-A、DEV-B、DBG-A 調度／本機進度紀錄 | [主代理程序](../../dev-workflow/references/supervisor-delegation.md) |
 | 進度紀錄格式／跨任務總覽板／進度網頁產生方式／暫存登記與清理 | [進度紀錄程序](../../dev-workflow/references/progress-record.md) |
+| 端到端驗證要不要附／更新人類環境後的代試 | [實作程序步驟5](../../dev-workflow/references/implementation.md)、[交付程序「更新人類環境後的代試」](../../dev-workflow/references/delivery.md) |
 | 多個執行者與多段計畫／角色／各工具名詞對照／派工對照表 | [多個執行者程序](../../dev-workflow/references/team-roles.md) |
 | 流程問題紀錄（改進紀錄）的觸發、位置與格式 | [記錄程序](../../improvement-loop/references/recording.md) |
 | 人類啟動的改進任務／受保護的規則／一頁計畫 | [改進任務程序](../../improvement-loop/references/improvement-run.md) |
