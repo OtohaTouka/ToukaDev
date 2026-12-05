@@ -543,6 +543,36 @@ REQUIRED_OBLIGATIONS = (
         "dev-workflow/references/supervisor-delegation.md",
         "工具自己的快取不自動刪除，只在收尾時提醒人類已知的位置與大小。",
     ),
+    # Fourteenth improvement run (ADR-056): approved items 1 (two sentences),
+    # 2 (option 乙), 3, 5, 6 (option 甲) and 12.
+    (
+        "dev-workflow/references/supervisor-delegation.md",
+        "執行者不往下派工，但可以提議後續工作；人類按開始的後續工作是新任務，照上一句由人類核准它的一頁計畫，回報與問題仍找原主代理。",
+    ),
+    (
+        "dev-workflow/references/supervisor-delegation.md",
+        "被開的對話（含它提議、由人類按開始的對話）要決定的事、要合併時，先找主代理；人類專屬的事（team-roles.md「分工」的清單）由主代理整理後問人類，主代理不代答。",
+    ),
+    (
+        "dev-workflow/references/supervisor-delegation.md",
+        "延伸工作的一頁計畫照樣先經非作者審查，主代理把完整一頁計畫交人類核准，逐次同意與停止線照常單獨列，最上面一行寫建議與理由。",
+    ),
+    (
+        "dev-workflow/references/progress-record.md",
+        "- 清理清單裡給人類照做的指令用固定格式：第一行切到要執行的資料夾（例如 `Set-Location <repo 根>`；PowerShell 5.1 也能用，不用 `&&` 串接），之後每個指令一行。",
+    ),
+    (
+        "dev-workflow/references/supervisor-delegation.md",
+        "要跑命令的審查者（DEV-B 重跑、對抗式複審等），主代理派工前替每位各建一份驗證用複本，派工寫明路徑；限制寫「不改版控檔、不 commit 或 push，只在自己的複本寫臨時檔與快取」，派給的載體要能在自己的複本寫入。",
+    ),
+    (
+        "dev-workflow/references/planning.md",
+        "改壞做在驗證用複本，不在工作資料夾；中途被打斷也要改回，結束時核對工作資料夾沒有殘留的改壞。",
+    ),
+    (
+        "dev-workflow/references/supervisor-delegation.md",
+        "人類定了合併先後時，前一個合併前不開自動合併，不靠「CI 應該會紅」擋。",
+    ),
     # DEV-B scope (ADR-039 D3): counted from the fork point, including what other
     # conversations or agents left on the same branch.
     (
@@ -593,7 +623,7 @@ REQUIRED_OBLIGATIONS = (
     ),
     (
         "dev-workflow/references/progress-record.md",
-        "- 先執行 `python <dev-workflow 安裝根>/assets/progress/check_cleanup.py tmp <路徑> --task <任務代號>`。",
+        "- 先執行 `python -X utf8 <dev-workflow 安裝根>/assets/progress/check_cleanup.py tmp <路徑> --task <任務代號>`。",
     ),
     # ADR-038: the line naming the tmp-folder deletion script and the line
     # that runs it; tests/test_tmp_delete.py locks the script's conditions.
@@ -603,11 +633,11 @@ REQUIRED_OBLIGATIONS = (
     ),
     (
         "dev-workflow/references/progress-record.md",
-        "- 在 repo 根執行 `python -I <dev-workflow 安裝根>/assets/progress/delete_tmp.py <路徑> --task <任務代號>`；`<路徑>` 用通過清理前檢查的同一個路徑，不複製腳本，也不放進要刪的資料夾。",
+        "- 在 repo 根執行 `python -I -X utf8 <dev-workflow 安裝根>/assets/progress/delete_tmp.py <路徑> --task <任務代號>`；`<路徑>` 用通過清理前檢查的同一個路徑，不複製腳本，也不放進要刪的資料夾。",
     ),
     (
         "dev-workflow/references/progress-record.md",
-        "- 先執行 `python <dev-workflow 安裝根>/assets/progress/check_cleanup.py worktree <工作資料夾> --branch <分支>`。",
+        "- 先執行 `python -X utf8 <dev-workflow 安裝根>/assets/progress/check_cleanup.py worktree <工作資料夾> --branch <分支>`。",
     ),
     (
         "dev-workflow/references/progress-record.md",
@@ -615,7 +645,7 @@ REQUIRED_OBLIGATIONS = (
     ),
     (
         "dev-workflow/references/progress-record.md",
-        "- 先執行 `python <dev-workflow 安裝根>/assets/progress/check_cleanup.py branch <分支>`。",
+        "- 先執行 `python -X utf8 <dev-workflow 安裝根>/assets/progress/check_cleanup.py branch <分支>`。",
     ),
     (
         "dev-workflow/references/progress-record.md",

@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "dev-workflow" / "assets" / "progress" / "delete_tmp.py"
 PROGRESS_RECORD = ROOT / "dev-workflow" / "references" / "progress-record.md"
 DOCUMENTED_RUN = (
-    "python -I <dev-workflow 安裝根>/assets/progress/delete_tmp.py"
+    "python -I -X utf8 <dev-workflow 安裝根>/assets/progress/delete_tmp.py"
     " <路徑> --task <任務代號>"
 )
 HANDLER_NAME = "clear_readonly_then_unlink"

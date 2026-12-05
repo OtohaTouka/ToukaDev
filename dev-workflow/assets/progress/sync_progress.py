@@ -112,7 +112,7 @@ PATH_PATTERN = re.compile(r"[A-Za-z0-9._/\\:~-]+")
 SPECIAL_LINE_BREAKS = ("\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")
 EMPTY_NOTES = frozenset({"", "—", "-", "－"})
 NOTE_JOINER = "；"
-WAITING_NOTE = f"{rp.WAITING_PREFIX}：已合併，可以刪。"
+WAITING_NOTE = f"{rp.WAITING_PREFIX}：已合併，可以刪（計畫的 Git 範圍寫了由主代理清時，主代理會清）。"
 REVIEW_CELLS = {
     "關卡": "自動比對",
     "審核對象": "進度紀錄固定欄位",

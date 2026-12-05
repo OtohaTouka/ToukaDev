@@ -1,7 +1,7 @@
 """Delete this task's tmp folder (progress-record.md, cleanup item 1).
 
 Run from the repo root with the path that passed check_cleanup.py tmp:
-    python -I <dev-workflow install root>/assets/progress/delete_tmp.py <path> --task <task code>
+    python -I -X utf8 <dev-workflow install root>/assets/progress/delete_tmp.py <path> --task <task code>
 The tmp check of check_cleanup.py (same folder) runs again first, in this
 process; when it cannot load, cannot finish or does not pass, nothing is
 deleted and the exit code is non-zero. The conditions for clearing a
