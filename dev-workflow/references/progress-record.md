@@ -35,7 +35,7 @@
 
 - 第一行 `# <任務名稱>`；接著一行 `任務狀態：進行中` 或 `任務狀態：已結束`。舊紀錄多一行 `更新時間：` 不影響顯示。
 - 必要區段：`## 需要你決定的事`、`## 工作清單`、`## 審核紀錄`、`## 暫存項目`、`## 尚未驗證與已知問題`。其他區段可有，原樣顯示。
-- `## 需要你決定的事`：只放編號項目，一件一項：要決定什麼、建議、不決定的影響、沒回覆時怎麼做；選項寫成縮排的子項目。
+- `## 需要你決定的事`：只放編號項目，一件一項：要決定什麼、建議、不決定的影響、沒回覆時怎麼做，以及一行「依據」（查了什麼、在哪裡；沒查的標未查證）；選項寫成縮排的子項目。
   編號不重用：項目移除後，其他項目不重排，新項目用新的號碼。沒回覆時只能照人類核准過的預設做；沒有核准過的預設，
   或屬於 planning 3-4 不套用預設的事（逐次同意項目、停止線、受保護規則的移除或弱化、專案要求更嚴格的同意），
   寫「回覆前這部分暫停，先做其他不受影響的工作」。人類回覆後，把結果連同編號代表的內容抄進審核紀錄，再從清單移除：
@@ -89,22 +89,24 @@
 每次更新紀錄後，從 dev-workflow Skill 的實際安裝根執行：
 
 ```text
-python <dev-workflow 安裝根>/assets/progress/render_progress.py <紀錄檔或 .toukadev/progress 資料夾>
+python -X utf8 <dev-workflow 安裝根>/assets/progress/render_progress.py <紀錄檔或 .toukadev/progress 資料夾>
 ```
 
+- 本檔四支程式（網頁、比對、清理前檢查、刪暫存）的指令都帶 `-X utf8`：輸出固定用 UTF-8，Windows 上被代理工具接走時不會變亂碼；人自己在 PowerShell 把輸出接給別的指令時，照需要拿掉。
 - 安裝根依目前環境的 Skill 目錄或 catalog 解析，與解析其他 sibling Skill 的方式相同；
   不依賴下游專案裡的 ToukaDev repo。
 - 程式需要 Python 3.12 以上，只用標準函式庫。找不到安裝根或跑不起來時，告訴人類原因；
   `.md` 紀錄照樣可讀。
 - 每份紀錄旁產生同名 `.html`，資料夾內產生總覽 `index.html`；都先寫暫存檔再替換，不會留下寫一半的網頁。
 - 給單一紀錄執行時，也會重產同資料夾的總覽 `index.html`；其他紀錄的網頁不重產。只給總覽板 `index.md` 時，
-  只重產總覽（exit 0）；給整個資料夾時，`index.md` 當總覽板讀，不列為略過。
+  只重產總覽（結束代碼照下方，格式警告看資料夾裡的任務紀錄）；給整個資料夾時，`index.md` 當總覽板讀，不列為略過。
 - 只處理 `.toukadev/progress` 資料夾或其中的 `.md`；給其他位置會拒絕（exit 2）。
 - 產生的網頁帶有產生器標記。遇到沒有標記的同名 `.html`（例如舊版程式產生的，或不是本程式產生的檔案），
   程式不會覆寫（exit 1）；這時請人類決定要不要刪掉那個檔案，AI 不可自行刪除。
-- 結束代碼：exit 0 是全部產生完成（有格式警告也是 0，警告顯示在網頁上）；exit 1 是有網頁沒有產生或沒有覆寫；
+- 結束代碼：exit 0 是全部產生完成、沒有格式警告；回傳 3 是網頁都產生了，但這個資料夾自己的任務紀錄有格式警告（只給一份紀錄時
+  只看那一份；「其他專案」的警告與比對結果對不上的列照樣顯示，但不算進去）；exit 1 是有網頁沒有產生或沒有覆寫（同時有警告也是 1）；
   exit 2 是位置或參數不對，或 Python 版本太舊。exit 0 以外都要把程式印出的原因告訴人類。
-- 程式印出格式警告時，當場修正紀錄再產生一次；修不了的（例如「其他專案」的紀錄，這裡只讀）照實留著。
+- 回傳 3 時，當場修正自己負責的紀錄再產生一次；修不了的（例如別的主代理負責的紀錄）照實留著，在回報提一句。
 - 網頁只讀本機、不連網，用一般瀏覽器開啟時每 5 秒自動重新整理。它是同一份紀錄的另一種呈現，
   不是第二份正本；兩者不同時以 `.md` 為準。
 - 某些工具（例如 Claude 桌面版的內建瀏覽器）只把本機檔案顯示成快照，不會自動更新；網頁會顯示提醒。
@@ -121,7 +123,7 @@ python <dev-workflow 安裝根>/assets/progress/render_progress.py <紀錄檔或
 - 任務「進行中」時，紀錄超過 30 分鐘沒更新變黃、超過 120 分鐘變紅；「需要你決定的事」有內容時改顯示「等你決定」。
   過期提示分不出長時間工作與忘了更新，人類要確定時直接問主代理。
 - 總覽最上方自動彙總：「要你決定」逐項列出每份紀錄「需要你決定的事」的最上層項目並附連結（已結束的任務照列，直到
-  項目移除；寫「目前沒有」的不列；不是編號項目的照列並標「格式待修，可能是待決」）；有格式警告時接著列「格式警告」，
+  項目移除；已結束而且紀錄檔超過 7 天沒改的另外標「舊的」，提醒確認還要不要回，只是標示，不算格式警告、不改結束代碼，也不代表可以刪；寫「目前沒有」的不列；不是編號項目的照列並標「格式待修，可能是待決」）；有格式警告時接著列「格式警告」，
   寫每個任務（含其他專案）的件數；「現在／下一步」列出進行中紀錄裡狀態是執行中、待審、審核中、退回修正的項目與
   備註，再加上第一個「待辦」。總覽板內容接在彙總下面；每個任務頁上方也顯示該任務的現在／下一步。
 - 進行中的紀錄，工作清單至少一列而且都完成（已驗收、已合併、已完成、已移出），暫存也都已清理或保留時，「現在／下一步」
@@ -152,7 +154,7 @@ python <dev-workflow 安裝根>/assets/progress/render_progress.py <紀錄檔或
 （安裝根的解析方式與「產生網頁」相同）：
 
 ```text
-python -I <dev-workflow 安裝根>/assets/progress/sync_progress.py <.toukadev/progress 資料夾>
+python -I -X utf8 <dev-workflow 安裝根>/assets/progress/sync_progress.py <.toukadev/progress 資料夾>
 ```
 
 - 只比對這個資料夾直接底下的任務紀錄，不讀總覽板的「其他專案」。git 指令在紀錄所屬的專案裡跑；工作資料夾的相對路徑
@@ -190,14 +192,14 @@ python -I <dev-workflow 安裝根>/assets/progress/sync_progress.py <.toukadev/p
 合併後的固定欄位，只有主代理可以用同一支程式更新自己負責的那一份紀錄（「直接編輯紀錄文字」的唯一例外）：
 
 ```text
-python -I <dev-workflow 安裝根>/assets/progress/sync_progress.py <.toukadev/progress 資料夾> --apply --task <任務代號>
+python -I -X utf8 <dev-workflow 安裝根>/assets/progress/sync_progress.py <.toukadev/progress 資料夾> --apply --task <任務代號>
 ```
 
 - 判斷條件和上面的比對相同，判讀不了或查不到的列不改。只改三種固定欄位：
   1. 工作清單：備註有完整 PR 網址、PR 屬於這個專案的 GitHub 遠端（不是 fork）、PR 的分支等於「工作分支」欄的列，
      狀態改「已合併」，備註最後加「PR 已合併 M/DD HH:MM（合併 commit 前 8 碼）」；
   2. 遠端分支：位置寫明 `<遠端>/<分支>`（或只有一個遠端時的分支名），而且同一份紀錄有這個分支屬於那個遠端的 PR 網址：
-     符合前三個條件、狀態是使用中 → 改「保留」，備註開頭加「等你決定：已合併，可以刪。」；分支確定不存在 → 「已清理」；
+     符合前三個條件、狀態是使用中 → 改「保留」，備註開頭加「等你決定：已合併，可以刪（計畫的 Git 範圍寫了由主代理清時，主代理會清）。」；分支確定不存在 → 「已清理」；
   3. 工作資料夾確定不存在、而且它的上一層資料夾還在 → 「已清理」。本機分支不改。
 - 審核紀錄最後加一列：關卡「自動比對」、寫的人「sync_progress」、審的人「—」、結論「已更新」，備註寫改了哪幾列。
   任務狀態、需要你決定的事、審核結論、備註原本的字、其他紀錄、總覽板與路線圖都不改。
@@ -228,7 +230,7 @@ python -I <dev-workflow 安裝根>/assets/progress/sync_progress.py <.toukadev/p
 
 1. **本任務建立並登記的暫存資料夾**：本任務自己的 `.toukadev/tmp/<本任務代號>/` 這一層。
    - 不能是 `.toukadev/tmp/` 本身或其他任務的資料夾；路徑解析後必須正好等於這一層。
-   - 先執行 `python <dev-workflow 安裝根>/assets/progress/check_cleanup.py tmp <路徑> --task <任務代號>`。
+   - 先執行 `python -X utf8 <dev-workflow 安裝根>/assets/progress/check_cleanup.py tmp <路徑> --task <任務代號>`。
    - 刪除前先用 `git worktree list` 確認沒有任何工作資料夾落在裡面；有就停下問人類。
    - 檢查程式也查 `.toukadev/lessons/` 直接底下、狀態是待處理、保留觀察或認不出狀態的流程紀錄：還引用這個暫存資料夾
      （兩種分隔、不分大小寫、比到任務代號結尾）就不通過。被擋時先把紀錄的證據改指會保留的位置再重跑，做不到才問人類。
@@ -236,7 +238,7 @@ python -I <dev-workflow 安裝根>/assets/progress/sync_progress.py <.toukadev/p
 2. **本任務的 AI 自己用 `git worktree add` 建立並登記的工作資料夾**：
    - `git worktree remove` 即使不加 `--force`，也會直接刪掉被 git 忽略的內容（例如 `data/`、`.env`）、
      順著工作資料夾裡的 junction 刪到外部內容，並丟掉 detached HEAD 上的 commit，所以不能直接用。
-   - 先執行 `python <dev-workflow 安裝根>/assets/progress/check_cleanup.py worktree <工作資料夾> --branch <分支>`。
+   - 先執行 `python -X utf8 <dev-workflow 安裝根>/assets/progress/check_cleanup.py worktree <工作資料夾> --branch <分支>`。
      它確認：是本 repo 在 `.toukadev/worktrees/` 下的工作資料夾；HEAD 在指定分支上；沒有改動或未追蹤檔；
      被忽略的只有可重建的快取（`.venv`、`.uv-cache`、`.ruff_cache`、`.pytest_cache`、`.mypy_cache`、
      `__pycache__`、`node_modules`）或專案宣告的建置產物（見下一項）；捷徑連結只允許可重建快取裡面的 POSIX symlink（Linux／macOS 的
@@ -256,7 +258,7 @@ python -I <dev-workflow 安裝根>/assets/progress/sync_progress.py <.toukadev/p
    - 檢查通過才用 `git worktree remove`（不加 `--force`）。
    - 工具自己建立或管理的工作資料夾不刪，只提醒人類位置與大小；裡面有進度紀錄時，一併提醒封存前先複製。
 3. **本任務建立並登記的本機分支**：
-   - 先執行 `python <dev-workflow 安裝根>/assets/progress/check_cleanup.py branch <分支>`。
+   - 先執行 `python -X utf8 <dev-workflow 安裝根>/assets/progress/check_cleanup.py branch <分支>`。
    - 通過才用 `git branch -d`，不用 `-D`。
    - 不刪預設分支、共用分支與目前所在的分支。
 4. **本任務建立、推上去並登記的遠端分支**，下列條件全部符合才刪：
@@ -278,7 +280,7 @@ python -I <dev-workflow 安裝根>/assets/progress/sync_progress.py <.toukadev/p
 
 第 1 種項目只用同一個 Skill 的 `assets/progress/delete_tmp.py` 刪除（安裝根的解析方式與「產生網頁」相同）。
 
-- 在 repo 根執行 `python -I <dev-workflow 安裝根>/assets/progress/delete_tmp.py <路徑> --task <任務代號>`；`<路徑>` 用通過清理前檢查的同一個路徑，不複製腳本，也不放進要刪的資料夾。
+- 在 repo 根執行 `python -I -X utf8 <dev-workflow 安裝根>/assets/progress/delete_tmp.py <路徑> --task <任務代號>`；`<路徑>` 用通過清理前檢查的同一個路徑，不複製腳本，也不放進要刪的資料夾。
 - `-I` 讓 Python 不把腳本所在的資料夾和目前資料夾加進模組搜尋路徑、不讀 `PYTHON*` 環境變數，
   repo 裡同名的 `.py` 不會取代標準函式庫。
 - 路徑自我檢查：刪之前，程式在同一個程序裡重跑清理前檢查的 tmp 檢查（載入同資料夾的 `check_cleanup.py`，
@@ -311,5 +313,7 @@ python -I <dev-workflow 安裝根>/assets/progress/sync_progress.py <.toukadev/p
 - 收尾時把所有沒清的項目（含有理由的保留）和已知的工具快取列成清理清單，寫成「需要你決定的事」裡的一個編號項目；
   每個子項目寫位置、大約大小、被哪些版控文件或流程紀錄引用（用路徑搜尋 repo 與 `.toukadev/lessons/`）、為什麼不能自動清、建議刪或留。大小量得到就寫，一次量一個資料夾的總大小；項目太多或
   量太久才寫「未量」並說明原因。
+- 清理清單裡給人類照做的指令用固定格式：第一行切到要執行的資料夾（例如 `Set-Location <repo 根>`；PowerShell 5.1 也能用，不用 `&&` 串接），之後每個指令一行。
+- 列出前，主代理從另一個資料夾開始，照原文（含第一行的切換）跑一次其中不改變狀態的部分（清理前檢查、`git ls-remote` 這類），確認能跑、結果相符；刪除指令本身不跑。
 - 人類回「全部刪」或挑編號；只刪清單上的項目，沒回覆就都不刪；刪法照本檔，人類同意不代表可以換更強的刪法。清單列好、
   其他項目都已清理或保留，任務就可以標「已結束」。

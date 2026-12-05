@@ -1516,7 +1516,7 @@ class ReviewTimeWarningTests(TestCase):
             sandbox.write_record("demo", record, mtime=SAVED_AT)
             code, _, stderr = run_main([str(sandbox.progress)])
             index = Page((sandbox.progress / "index.html").read_text("utf-8"))
-        self.assertEqual(code, 0)
+        self.assertEqual(code, rp.EXIT_FORMAT_WARNINGS)
         self.assertIn("格式警告 2 項", stderr)
         badge = index.find("span", cls="badge-unknown")
         self.assertEqual(badge.text(), "⚠ 格式警告 2")
@@ -2190,7 +2190,8 @@ def test_summary_lists_every_pending_decision_with_a_link(tmp_path: Path) -> Non
     assert shown == [
         ("alpha", "任務 alpha：1. 第一件？", ["alpha.html"]),
         ("alpha", "任務 alpha：3. 第三件？", ["alpha.html"]),
-        ("beta", "任務 beta已結束：1. 收尾清理清單：要刪哪些？", ["beta.html"]),
+        # 已結束任務的待決帶一個隱藏的「舊的」標記，由網頁腳本看時間決定顯不顯示（ADR-056）。
+        ("beta", "任務 beta已結束：1. 收尾清理清單：要刪哪些？舊的", ["beta.html"]),
         # 不是編號項目照樣列出，另標要修（ADR-046 D8）。
         ("Bad_Name", "任務 Bad_Name：要不要改名？⚠ 格式待修，可能是待決", []),
     ]
@@ -2612,7 +2613,7 @@ class WaitingHoldCrossCheckTests(TestCase):
             sandbox.write_record("demo", build_record(state="已結束", sections=sections))
             code, _, stderr = run_main([str(sandbox.progress)])
             index = Page((sandbox.progress / "index.html").read_text("utf-8"))
-        self.assertEqual(code, 0)
+        self.assertEqual(code, rp.EXIT_FORMAT_WARNINGS)
         self.assertIn("格式警告 1 項", stderr)
         self.assertEqual(index.find("span", cls="badge-unknown").text(), "⚠ 格式警告 1")
 
@@ -2677,13 +2678,16 @@ class CommandLineTests(TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(set(stdout.splitlines()), expected)
 
-    def test_format_warnings_are_reported_without_failing(self) -> None:
+    def test_format_warnings_return_three_and_still_render(self) -> None:
         with RepoSandbox() as sandbox:
             path = sandbox.write_record(
                 "demo", build_record(sections={"審核紀錄": None})
             )
-            code, _, stderr = run_main([str(path)])
-        self.assertEqual(code, 0)
+            code, stdout, stderr = run_main([str(path)])
+            self.assertTrue(path.with_suffix(".html").is_file())
+        self.assertEqual(code, rp.EXIT_FORMAT_WARNINGS)
+        self.assertEqual(rp.EXIT_FORMAT_WARNINGS, 3)
+        self.assertIn(str(path.with_suffix(".html")), stdout)
         self.assertIn("格式警告", stderr)
 
     def test_missing_path_fails(self) -> None:
@@ -3195,7 +3199,7 @@ DONE_TEMP_TABLE = """\
 | 項目 | 類型 | 位置 | 建立者 | 狀態 | 備註 |
 |---|---|---|---|---|---|
 | 本任務暫存資料夾 | 暫存資料夾 | .toukadev/tmp/{stem} | 主代理 | 已清理 | — |
-| 遠端分支 | 遠端分支 | origin/wt/{stem} | 主代理 | 保留 | 等你決定：已合併，可以刪。 |"""
+| 遠端分支 | 遠端分支 | origin/wt/{stem} | 主代理 | 保留 | 等你決定：已合併，可以刪（計畫的 Git 範圍寫了由主代理清時，主代理會清）。 |"""
 
 
 def moved_record(
@@ -3502,3 +3506,116 @@ class SyncStatusDisplayTests(TestCase):
         self.assertIn(f"`{rp.SYNC_STATUS_FILENAME}`", text)
         self.assertIn(rp.SYNC_STALE_TEXT, text)
         self.assertIn(rp.DONE_HINT, text)
+
+
+# ── 回傳值：這個資料夾自己的紀錄有格式警告時回 3（ADR-056）─────────────
+
+
+NOISY = {"審核紀錄": None}
+
+
+class WarningExitCodeTests(TestCase):
+    def test_single_record_counts_only_itself(self) -> None:
+        with RepoSandbox() as sandbox:
+            sandbox.write_record("noisy", build_record(stem="noisy", sections=NOISY))
+            clean = sandbox.write_record("clean", build_record(stem="clean"))
+            code, _, stderr = run_main([str(clean)])
+        self.assertEqual(code, 0, stderr)
+
+    def test_folder_counts_its_own_records(self) -> None:
+        with RepoSandbox() as sandbox:
+            sandbox.write_record("noisy", build_record(stem="noisy", sections=NOISY))
+            sandbox.write_record("clean", build_record(stem="clean"))
+            code, _, stderr = run_main([str(sandbox.progress)])
+        self.assertEqual(code, rp.EXIT_FORMAT_WARNINGS)
+        self.assertIn("noisy.md", stderr)
+
+    def test_board_file_counts_the_folder_records(self) -> None:
+        with RepoSandbox() as sandbox:
+            sandbox.write_record("noisy", build_record(stem="noisy", sections=NOISY))
+            board = sandbox.write_record("index", "# 總覽\n")
+            code, stdout, stderr = run_main([str(board)])
+        self.assertEqual(code, rp.EXIT_FORMAT_WARNINGS)
+        self.assertEqual(stdout.splitlines(), [str(sandbox.progress / "index.html")])
+        self.assertIn("格式警告", stderr)
+        self.assertIn("noisy.md", stderr)
+
+    def test_failure_wins_over_warnings(self) -> None:
+        with RepoSandbox() as sandbox:
+            sandbox.write_record("noisy", build_record(stem="noisy", sections=NOISY))
+            (sandbox.progress / "broken.md").write_bytes(b"# \xff\xfe broken\n")
+            code, _, _ = run_main([str(sandbox.progress)])
+        self.assertEqual(code, 1)
+
+    def test_sync_mismatch_is_shown_but_does_not_change_the_code(self) -> None:
+        with RepoSandbox() as sandbox:
+            sandbox.write_record("demo", build_record(stem="demo"), mtime=SYNC_RECORD_MTIME)
+            payload = json.dumps(sync_payload(findings=[finding()]), ensure_ascii=False)
+            (sandbox.progress / rp.SYNC_STATUS_FILENAME).write_text(payload, encoding="utf-8")
+            code, _, stderr = run_main([str(sandbox.progress)])
+            page = Page((sandbox.progress / "index.html").read_text("utf-8"))
+        self.assertEqual(code, 0, stderr)
+        self.assertIsNotNone(page.section(rp.SYNC_SUMMARY))
+
+    def test_doc_names_the_code(self) -> None:
+        text = PROGRESS_RECORD_DOC.read_text(encoding="utf-8")
+        self.assertIn(f"回傳 {rp.EXIT_FORMAT_WARNINGS}", text)
+
+
+def test_other_project_warnings_do_not_change_the_code(tmp_path: Path) -> None:
+    home = progress_folder(tmp_path / "home")
+    far = progress_folder(tmp_path / "far")
+    put(home, "near.md", build_record(stem="near"))
+    put(home, "index.md", listing_board(far))
+    put(far, "noisy.md", build_record(stem="noisy", sections=NOISY))
+    code, _, stderr = run_main([str(home)])
+    page = Page((home / "index.html").read_text(encoding="utf-8"))
+    assert code == 0, stderr
+    (item,) = page.find_all("li", cls="format-item")
+    assert item.attrs.get("data-project") == "far"
+
+
+# ── 已結束任務的待決：超過 7 天標「舊的」，只做標示（ADR-056）─────────
+
+
+class OldDecisionMarkTests(TestCase):
+    def overview(self, state: str) -> Page:
+        with TemporaryDirectory() as tmp:
+            folder = progress_folder(Path(tmp))
+            decisions = {"需要你決定的事": "1. 要不要刪舊的備份？"}
+            put(folder, "demo.md", build_record(stem="demo", state=state, sections=decisions))
+            return overview_page(folder)
+
+    def test_constants(self) -> None:
+        self.assertEqual(rp.OLD_DECISION_SECONDS, 7 * 24 * 60 * 60)
+        self.assertEqual(rp.OLD_DECISION_TEXT, "舊的")
+
+    def test_finished_task_decision_carries_a_hidden_mark_for_the_script(self) -> None:
+        page = self.overview("已結束")
+        (item,) = page.find_all("li", cls="decision-item")
+        (mark,) = page.find_all("span", cls="decision-old", within=item)
+        self.assertEqual(mark.attrs.get("data-old-epoch"), str(RECORD_MTIME))
+        self.assertEqual(mark.attrs.get("data-old-after"), str(rp.OLD_DECISION_SECONDS))
+        self.assertIn("hidden", mark.attrs)
+        self.assertEqual(mark.text(), rp.OLD_DECISION_TEXT)
+
+    def test_running_task_has_no_mark(self) -> None:
+        page = self.overview("進行中")
+        self.assertEqual(page.find_all("span", cls="decision-old"), [])
+
+    def test_script_reads_the_old_mark_attributes(self) -> None:
+        # 只確認腳本讀這兩個屬性；顯示與否的比較在瀏覽器跑，測試沒有執行腳本。
+        self.assertIn("data-old-epoch", rp.SCRIPT)
+        self.assertIn("data-old-after", rp.SCRIPT)
+
+    def test_old_decisions_do_not_change_the_code(self) -> None:
+        decisions = {"需要你決定的事": "1. 要不要刪舊的備份？"}
+        with RepoSandbox() as sandbox:
+            record = build_record(state="已結束", sections=decisions)
+            sandbox.write_record("demo", record, mtime=NOW - 30 * 24 * 60 * 60)
+            code, _, stderr = run_main([str(sandbox.progress)])
+        self.assertEqual(code, 0, stderr)
+
+    def test_doc_describes_the_mark(self) -> None:
+        text = PROGRESS_RECORD_DOC.read_text(encoding="utf-8")
+        self.assertIn(f"「{rp.OLD_DECISION_TEXT}」", text)

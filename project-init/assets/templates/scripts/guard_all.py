@@ -44,6 +44,43 @@ BASELINE_PATH = ROOT / "scripts" / "guard_baseline.json"
 error_findings: list[str] = []
 warning_findings: list[str] = []
 info_findings: list[str] = []
+# 每項檢查實際掃了幾個檔：(檢查名稱, 掃描資料夾, 檔案數)。掃到 0 個時另給 WARNING，
+# 綠燈才分得出「掃了沒問題」和「什麼都沒掃」（例如程式不在 src/）。
+scan_counts: list[tuple[str, Path, int]] = []
+
+
+def source_files(check: str, folder: Path, patterns: tuple[str, ...]) -> list[Path]:
+    """列出 folder 底下符合的檔，並記下這項檢查掃了幾個；資料夾不存在時是 0 個。"""
+    files: list[Path] = []
+    if folder.is_dir():
+        for pattern in patterns:
+            files.extend(folder.rglob(pattern))
+    scan_counts.append((check, folder, len(files)))
+    return files
+
+
+def shown(folder: Path) -> str:
+    try:
+        return folder.relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(folder)
+
+
+def report_scan_counts() -> None:
+    """印出每項檢查掃了幾個檔；資料夾不存在或 0 個檔時，每個資料夾加一則 WARNING（不中斷）。"""
+    print("\n📂 掃描數量：")
+    empty: dict[Path, list[str]] = {}
+    for check, folder, count in scan_counts:
+        print(f"  {check}：{shown(folder)} 底下 {count} 個檔")
+        if count == 0:
+            empty.setdefault(folder, []).append(check)
+    for folder, checks in empty.items():
+        reason = "不存在" if not folder.is_dir() else "沒有符合的檔"
+        warning_findings.append(
+            f"沒有掃到檔案｜{shown(folder)} {reason}｜{'、'.join(checks)} 什麼都沒檢查；"
+            "程式放在別的資料夾時，改本檔上方的路徑設定"
+        )
+
 
 # ═══════════════════════════════════════════════════════════════
 # 【基礎版】開箱即用的檢查項目
@@ -59,7 +96,7 @@ def check_hardcoded_paths() -> None:
         r'"/home/\w+/',  # Unix 家目錄
         r"'/home/\w+/",
     ]
-    py_files = list(SRC.rglob("*.py")) if SRC.exists() else []
+    py_files = source_files("硬編碼路徑", SRC, ("*.py",))
     for f in py_files:
         content = f.read_text(encoding="utf-8")
         for pattern in patterns:
@@ -71,7 +108,7 @@ def check_hardcoded_paths() -> None:
 
 def check_local_imports() -> None:
     """禁止在函式或方法內部使用局部 import（影響測試 mock 精準度）。"""
-    py_files = list(SRC.rglob("*.py")) if SRC.exists() else []
+    py_files = source_files("局部匯入", SRC, ("*.py",))
     for f in py_files:
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"))
@@ -92,7 +129,7 @@ def check_env_direct_access() -> None:
     例外：設定模組本身（config.py、settings.py）允許直接存取。"""
     patterns = [r"os\.environ\[", r"os\.getenv\(", r"os\.environ\.get\("]
     allowed_files = {"config.py", "settings.py", "configuration.py"}
-    py_files = list(SRC.rglob("*.py")) if SRC.exists() else []
+    py_files = source_files("直接存取環境變數", SRC, ("*.py",))
     for f in py_files:
         if f.name in allowed_files:
             continue
@@ -114,8 +151,8 @@ def check_openapi_frontend_sync() -> None:
             "請先執行：uv run python scripts/export_openapi.py"
         )
         return
-    if not FRONTEND_SRC or not FRONTEND_SRC.exists():
-        return  # 無前端則跳過
+    if not FRONTEND_SRC:
+        return  # 設成 None 表示沒有前端，不檢查也不計數
 
     try:
         spec = json.loads(OPENAPI_PATH.read_text(encoding="utf-8"))
@@ -130,11 +167,8 @@ def check_openapi_frontend_sync() -> None:
         r'(?:fetch|axios\.(?:get|post|put|delete|patch))\s*\(\s*[\'"`]([/][^\'"`\s]+)',
         r'api(?:Client|client|Service)\s*\.\s*(?:get|post|put|delete|patch)\s*\(\s*[\'"`]([/][^\'"`\s]+)',
     ]
-    frontend_files = (
-        list(FRONTEND_SRC.rglob("*.ts"))
-        + list(FRONTEND_SRC.rglob("*.tsx"))
-        + list(FRONTEND_SRC.rglob("*.js"))
-        + list(FRONTEND_SRC.rglob("*.jsx"))
+    frontend_files = source_files(
+        "OpenAPI 前端同步", FRONTEND_SRC, ("*.ts", "*.tsx", "*.js", "*.jsx")
     )
     for f in frontend_files:
         content = f.read_text(encoding="utf-8")
@@ -212,6 +246,7 @@ def main() -> int:
     check_local_imports()  # → WARNING
     check_env_direct_access()  # → ERROR
     check_openapi_frontend_sync()  # → WARNING
+    report_scan_counts()  # 掃到 0 個檔 → WARNING
 
     # 進階版（預設關閉，由 TODO 標記，告知 AI 逐步啟用）
 
@@ -227,6 +262,9 @@ def main() -> int:
         print(
             "   請將清單整理進 docs/ssot/debt.md（人類可讀版），基線檔一併納入 git 版控。"
         )
+        for warning in warning_findings:
+            if warning.startswith("沒有掃到檔案"):
+                print(f"🟡 {warning}")
         return 0
 
     baseline: set[str] = set()

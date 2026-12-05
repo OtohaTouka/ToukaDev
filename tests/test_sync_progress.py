@@ -306,7 +306,8 @@ class ContractTests(TestCase):
 
     def test_doc_describes_the_command_and_the_exception(self) -> None:
         text = PROGRESS_RECORD_DOC.read_text(encoding="utf-8")
-        self.assertIn("python -I <dev-workflow 安裝根>/assets/progress/sync_progress.py", text)
+        self.assertIn("python -I -X utf8 <dev-workflow 安裝根>/assets/progress/sync_progress.py", text)
+        self.assertIn(f"「{sp.WAITING_NOTE}」", text)
         self.assertIn("--apply --task <任務代號>", text)
         self.assertIn("`<遠端>/<分支>`", text)
         self.assertIn("只有主代理", text)
@@ -702,7 +703,7 @@ class ApplyTests(TestCase):
                 )
                 .replace(
                     "| 遠端 | 遠端分支 | origin/wt/demo-a | 主代理 | 使用中 | PR 合併後刪 |",
-                    "| 遠端 | 遠端分支 | origin/wt/demo-a | 主代理 | 保留 | 等你決定：已合併，可以刪。PR 合併後刪 |",
+                    "| 遠端 | 遠端分支 | origin/wt/demo-a | 主代理 | 保留 | 等你決定：已合併，可以刪（計畫的 Git 範圍寫了由主代理清時，主代理會清）。PR 合併後刪 |",
                 )
                 .replace(
                     "| 資料夾 | 工作資料夾 | .toukadev/worktrees/demo-a | 主代理 | 使用中 | — |",

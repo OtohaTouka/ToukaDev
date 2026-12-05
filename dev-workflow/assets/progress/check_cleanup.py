@@ -1,9 +1,9 @@
 """清理前檢查：只檢查，不刪除。
 
 用法（在主要的專案資料夾執行）：
-    python check_cleanup.py worktree <工作資料夾路徑> --branch <分支名>
-    python check_cleanup.py tmp <暫存資料夾路徑> --task <任務代號>
-    python check_cleanup.py branch <分支名>
+    python -X utf8 check_cleanup.py worktree <工作資料夾路徑> --branch <分支名>
+    python -X utf8 check_cleanup.py tmp <暫存資料夾路徑> --task <任務代號>
+    python -X utf8 check_cleanup.py branch <分支名>
 
 全部條件都符合才印「可以清理」並 exit 0；否則列出每個原因並 exit 1。
 這支程式只讀：不刪除、不修改任何檔案或 git 狀態（git 一律加 --no-optional-locks）。

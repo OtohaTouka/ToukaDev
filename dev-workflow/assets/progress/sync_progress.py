@@ -1,8 +1,8 @@
 """比對進度紀錄和 git、GitHub 的實際狀態（progress-record.md「比對實際狀態」，ADR-051）。
 
 用法：
-    python -I sync_progress.py <.toukadev/progress 資料夾>
-    python -I sync_progress.py <.toukadev/progress 資料夾> --apply --task <任務代號>
+    python -I -X utf8 sync_progress.py <.toukadev/progress 資料夾>
+    python -I -X utf8 sync_progress.py <.toukadev/progress 資料夾> --apply --task <任務代號>
 
 - 只比對這個資料夾直接底下的任務紀錄；不讀總覽板的「其他專案」，也不讀寫其他專案。
 - 只用唯讀指令：git rev-parse、remote、config --get、worktree list、symbolic-ref、ls-remote、show-ref，
@@ -112,7 +112,7 @@ PATH_PATTERN = re.compile(r"[A-Za-z0-9._/\\:~-]+")
 SPECIAL_LINE_BREAKS = ("\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029")
 EMPTY_NOTES = frozenset({"", "—", "-", "－"})
 NOTE_JOINER = "；"
-WAITING_NOTE = f"{rp.WAITING_PREFIX}：已合併，可以刪。"
+WAITING_NOTE = f"{rp.WAITING_PREFIX}：已合併，可以刪（計畫的 Git 範圍寫了由主代理清時，主代理會清）。"
 REVIEW_CELLS = {
     "關卡": "自動比對",
     "審核對象": "進度紀錄固定欄位",

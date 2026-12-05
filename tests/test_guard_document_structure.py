@@ -45,14 +45,14 @@ CLEANUP_SAFETY_OBLIGATIONS = tuple(
     for sentence in (
         "- 審核協議 §6.1 的暫時 index 依其規定放在 git 目錄或系統暫存資料夾，用完即刪，不受本檔暫存位置與四種清理項目的限制。",
         "- 檢查程式說可以，AI 才刪；說不行或程式跑不起來，就問人類。",
-        "- 先執行 `python <dev-workflow 安裝根>/assets/progress/check_cleanup.py tmp <路徑> --task <任務代號>`。",
+        "- 先執行 `python -X utf8 <dev-workflow 安裝根>/assets/progress/check_cleanup.py tmp <路徑> --task <任務代號>`。",
         # ADR-038: the line naming the tmp-folder deletion script and the line
         # that runs it; tests/test_tmp_delete.py locks each of its conditions.
         "- 只用同一個 Skill 的 `assets/progress/delete_tmp.py` 刪除：Python 3.12 以上的 `shutil.rmtree`，不跟著 symlink／junction 走；在 Windows 上只把這一層裡確實被設成唯讀的一般檔案取消唯讀再刪。規定刪法包含這一項處理；其餘照下方。",
-        "- 在 repo 根執行 `python -I <dev-workflow 安裝根>/assets/progress/delete_tmp.py <路徑> --task <任務代號>`；`<路徑>` 用通過清理前檢查的同一個路徑，不複製腳本，也不放進要刪的資料夾。",
-        "- 先執行 `python <dev-workflow 安裝根>/assets/progress/check_cleanup.py worktree <工作資料夾> --branch <分支>`。",
+        "- 在 repo 根執行 `python -I -X utf8 <dev-workflow 安裝根>/assets/progress/delete_tmp.py <路徑> --task <任務代號>`；`<路徑>` 用通過清理前檢查的同一個路徑，不複製腳本，也不放進要刪的資料夾。",
+        "- 先執行 `python -X utf8 <dev-workflow 安裝根>/assets/progress/check_cleanup.py worktree <工作資料夾> --branch <分支>`。",
         "- 檢查通過才用 `git worktree remove`（不加 `--force`）。",
-        "- 先執行 `python <dev-workflow 安裝根>/assets/progress/check_cleanup.py branch <分支>`。",
+        "- 先執行 `python -X utf8 <dev-workflow 安裝根>/assets/progress/check_cleanup.py branch <分支>`。",
         "- 通過才用 `git branch -d`，不用 `-D`。",
         "- 不刪預設分支、共用分支與目前所在的分支。",
         "- 用 `git ls-remote <遠端> refs/heads/<分支>` 讀遠端目前的 commit（不用本機可能過時的 `origin/<分支>`），與該 PR 合併時的 head（`headRefOid`）相同；不同代表合併後又有新 commit，問人類；",
@@ -328,6 +328,39 @@ ROUTES = (
     *IMPROVEMENT_ROUTES,
     *ASSET_ROUTES,
 )
+# ADR-056 (fourteenth improvement run): approved items 1 (two sentences),
+# 2 (follow-up plans still go to the human), 3, 5, 6 (rules only) and 12,
+# each on a line of its own.
+IMPROVE_14_LINES = (
+    (
+        "dev-workflow/references/supervisor-delegation.md",
+        "執行者不往下派工，但可以提議後續工作；人類按開始的後續工作是新任務，照上一句由人類核准它的一頁計畫，回報與問題仍找原主代理。",
+    ),
+    (
+        "dev-workflow/references/supervisor-delegation.md",
+        "被開的對話（含它提議、由人類按開始的對話）要決定的事、要合併時，先找主代理；人類專屬的事（team-roles.md「分工」的清單）由主代理整理後問人類，主代理不代答。",
+    ),
+    (
+        "dev-workflow/references/supervisor-delegation.md",
+        "延伸工作的一頁計畫照樣先經非作者審查，主代理把完整一頁計畫交人類核准，逐次同意與停止線照常單獨列，最上面一行寫建議與理由。",
+    ),
+    (
+        "dev-workflow/references/progress-record.md",
+        "- 清理清單裡給人類照做的指令用固定格式：第一行切到要執行的資料夾（例如 `Set-Location <repo 根>`；PowerShell 5.1 也能用，不用 `&&` 串接），之後每個指令一行。",
+    ),
+    (
+        "dev-workflow/references/supervisor-delegation.md",
+        "要跑命令的審查者（DEV-B 重跑、對抗式複審等），主代理派工前替每位各建一份驗證用複本，派工寫明路徑；限制寫「不改版控檔、不 commit 或 push，只在自己的複本寫臨時檔與快取」，派給的載體要能在自己的複本寫入。",
+    ),
+    (
+        "dev-workflow/references/planning.md",
+        "改壞做在驗證用複本，不在工作資料夾；中途被打斷也要改回，結束時核對工作資料夾沒有殘留的改壞。",
+    ),
+    (
+        "dev-workflow/references/supervisor-delegation.md",
+        "人類定了合併先後時，前一個合併前不開自動合併，不靠「CI 應該會紅」擋。",
+    ),
+)
 LINE_OBLIGATIONS = (
     (
         "project-init/references/supervised-initialization.md",
@@ -469,6 +502,7 @@ LINE_OBLIGATIONS = (
     *QUICK_COMMAND_OBLIGATIONS,
     *QUICK_STOP_OBLIGATIONS,
     *ASSET_OBLIGATIONS,
+    *IMPROVE_14_LINES,
 )
 IMPROVE_13_FRAGMENTS = (
     (
@@ -1820,3 +1854,25 @@ def test_framework_entrypoint_runs_f17_and_retains_existing_guards(
     )
     assert guard_framework.main() == 1
     assert guard_framework.errors == ["F17 failure"]
+
+
+# ADR-056 D3: every command line for the four progress scripts in
+# progress-record.md writes UTF-8 output (`-X utf8`), so agent tools on
+# Windows read it correctly. Each line is checked, not just one occurrence.
+PROGRESS_SCRIPT_RUN = re.compile(
+    r"\bpython(?P<middle>[^`\n]*?)assets/progress/"
+    r"(?P<script>render_progress|sync_progress|check_cleanup|delete_tmp)\.py"
+)
+
+
+def test_progress_record_runs_every_progress_script_with_utf8_output() -> None:
+    text = (ROOT / PROGRESS_RECORD).read_text(encoding="utf-8")
+    runs = list(PROGRESS_SCRIPT_RUN.finditer(text))
+    assert {run.group("script") for run in runs} == {
+        "render_progress",
+        "sync_progress",
+        "check_cleanup",
+        "delete_tmp",
+    }
+    for run in runs:
+        assert re.search(r"(?:^|\s)-X utf8\s", run.group("middle")), run.group(0)

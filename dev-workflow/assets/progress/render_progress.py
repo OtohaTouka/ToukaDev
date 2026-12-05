@@ -1,7 +1,7 @@
 """把 ToukaDev 的進度紀錄（Markdown）轉成本機網頁。
 
 用法：
-    python render_progress.py <進度紀錄.md 或 .toukadev/progress 資料夾>
+    python -X utf8 render_progress.py <進度紀錄.md 或 .toukadev/progress 資料夾>
 
 - 給一份紀錄：在旁邊產生同名 .html，並重產同資料夾的總覽 index.html
   （總覽讀資料夾內全部紀錄，但不重產其他紀錄的 .html）。
@@ -111,6 +111,8 @@ TASK_CODE_PATTERN = re.compile(r"^[a-z0-9-]+$")
 PROGRESS_FOLDER = "progress"
 TOUKADEV_FOLDER = ".toukadev"
 MINIMUM_PYTHON = (3, 12)
+# 網頁都產生了，但這個資料夾自己的任務紀錄有格式警告（只給一份紀錄時只看那一份）。
+EXIT_FORMAT_WARNINGS = 3
 REVIEW_TIME_COLUMN = "時間"
 # 審核紀錄的時間只認這兩種寫法（前面可以有「約」）；其他寫法看不懂就跳過，不警告。
 SHORT_TIME_PATTERN = re.compile(r"(?:約\s*)?(\d{1,2})/(\d{1,2})\s+(\d{1,2}):(\d{2})")
@@ -141,6 +143,10 @@ REFRESH_SECONDS = 5
 STALE_WARN_SECONDS = 30 * 60
 STALE_ALERT_SECONDS = 120 * 60
 STALE_TEXT = "分鐘沒更新：可能還在做，也可能忘了更新"
+# 已結束的任務還有待決、紀錄檔超過這麼久沒改時，總覽另標「舊的」；只是標示，不算格式警告（ADR-056）。
+OLD_DECISION_SECONDS = 7 * 24 * 60 * 60
+OLD_DECISION_TEXT = "舊的"
+OLD_DECISION_TITLE = "任務已結束超過 7 天：確認這件事還要不要回，不代表可以刪"
 MISSING_CELL = "—"
 EXTRA_CELLS_COLUMN = "（多出的格子）"
 # 只有這些網址協定才會真的重新讀檔；其他（例如 data:）都當成快照。
@@ -1181,6 +1187,11 @@ SCRIPT = """
     for (var index = 0; index < nodes.length; index += 1) {
       updateNode(nodes[index], now);
     }
+    var marks = document.querySelectorAll("[data-old-epoch]");
+    for (var at = 0; at < marks.length; at += 1) {
+      var elapsed = now - Number(marks[at].getAttribute("data-old-epoch"));
+      marks[at].hidden = !(elapsed > Number(marks[at].getAttribute("data-old-after")));
+    }
   }
   function selectedText() {
     return window.getSelection ? String(window.getSelection()) : "";
@@ -1801,8 +1812,10 @@ def render_decision_entry(entry: SummaryEntry, item: ListItem) -> str:
     record = entry.view.record
     state = record.task_state or ""
     finished = ""
+    old = ""
     if state == FINISHED_STATE:
         finished = f'<span class="chip st-complete">{esc(FINISHED_STATE)}</span>'
+        old = old_decision_mark(entry.view.modified_epoch)
     number = f"{item.number}. " if item.number is not None else ""
     flag = ""
     if item.number is None:
@@ -1810,7 +1823,16 @@ def render_decision_entry(entry: SummaryEntry, item: ListItem) -> str:
     return (
         f'<li class="decision-item" data-record="{esc(record.stem)}"'
         f'{project_attribute(entry)} data-state="{esc(state)}">'
-        f"{entry.title_html}{finished}：{esc(number)}{inline(item.text)}{flag}</li>"
+        f"{entry.title_html}{finished}：{esc(number)}{inline(item.text)}{flag}{old}</li>"
+    )
+
+
+def old_decision_mark(epoch: int) -> str:
+    """已結束任務的待決：腳本看紀錄檔的修改時間，超過 OLD_DECISION_SECONDS 才顯示「舊的」。"""
+    return (
+        f'<span class="chip st-unknown decision-old" data-old-epoch="{epoch}" '
+        f'data-old-after="{OLD_DECISION_SECONDS}" title="{esc(OLD_DECISION_TITLE)}" hidden>'
+        f"{esc(OLD_DECISION_TEXT)}</span>"
     )
 
 
@@ -2132,7 +2154,11 @@ def render_board_file(path: Path) -> FolderResult:
     result = FolderResult()
     tasks, _ = split_board(list_records(path.parent))
     views = [load_member(task, result) for task in tasks]
-    write_index(path.parent, [view for view in views if view is not None], path, result)
+    loaded = [view for view in views if view is not None]
+    for task, view in zip(tasks, views):
+        if view is not None and view.warnings:
+            result.warning_counts[str(task)] = len(view.warnings)
+    write_index(path.parent, loaded, path, result)
     return result
 
 
@@ -2441,6 +2467,13 @@ def parse_arguments(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def exit_code(failures: Sequence[str], warned: bool) -> int:
+    """沒產生的網頁優先回 1；都產生了但自己的紀錄有格式警告時回 3（ADR-056）。"""
+    if failures:
+        return 1
+    return EXIT_FORMAT_WARNINGS if warned else 0
+
+
 def report_file(outcome: RenderOutcome) -> int:
     print(outcome.output)
     if outcome.index is not None:
@@ -2451,7 +2484,7 @@ def report_file(outcome: RenderOutcome) -> int:
         )
     for message in (*outcome.skipped, *outcome.failures):
         print_error(message)
-    return 1 if outcome.failures else 0
+    return exit_code(outcome.failures, bool(outcome.warnings))
 
 
 def report_folder(result: FolderResult) -> int:
@@ -2463,7 +2496,7 @@ def report_folder(result: FolderResult) -> int:
         print_error(f"格式警告 {count} 項（詳見網頁上方）：{name}")
     for message in result.failures:
         print_error(message)
-    return 1 if result.failures else 0
+    return exit_code(result.failures, bool(result.warning_counts))
 
 
 def unsupported_python_message(version: Sequence[int]) -> str | None:

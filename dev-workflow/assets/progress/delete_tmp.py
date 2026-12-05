@@ -1,7 +1,7 @@
 """Delete this task's tmp folder (progress-record.md, cleanup item 1).
 
 Run from the repo root with the path that passed check_cleanup.py tmp:
-    python -I <dev-workflow install root>/assets/progress/delete_tmp.py <path> --task <task code>
+    python -I -X utf8 <dev-workflow install root>/assets/progress/delete_tmp.py <path> --task <task code>
 The tmp check of check_cleanup.py (same folder) runs again first, in this
 process; when it cannot load, cannot finish or does not pass, nothing is
 deleted and the exit code is non-zero. The conditions for clearing a
@@ -93,7 +93,7 @@ if __name__ == "__main__":
     if sys.version_info < (3, 12):
         sys.exit("Python 3.12 or newer is required.")
     if len(sys.argv) != 4 or sys.argv[2] != "--task":
-        sys.exit("usage: python -I delete_tmp.py <tmp folder> --task <task code>")
+        sys.exit("usage: python -I -X utf8 delete_tmp.py <tmp folder> --task <task code>")
     root = checked_root(sys.argv[1], sys.argv[3])
     if root is None:
         sys.exit(1)

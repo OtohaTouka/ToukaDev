@@ -44,6 +44,9 @@ error_findings: list[str] = []
 warning_findings: list[str] = []
 info_findings: list[str] = []
 suppressed_count = 0
+# 每項檢查實際掃了幾個檔：(檢查名稱, 掃描資料夾, 檔案數)。掃到 0 個時另給 WARNING，
+# 綠燈才分得出「掃了沒問題」和「什麼都沒掃」（例如程式不在 src/）。
+scan_counts: list[tuple[str, Path, int]] = []
 
 # ── 共用字典 ────────────────────────────────────────────────────
 _SENSITIVE_WORDS = (
@@ -141,8 +144,34 @@ def _emit(level: str, rule: str, path: Path, lineno: int, msg: str) -> None:
     ].append(finding)
 
 
-def _py_files() -> list[Path]:
-    return list(SRC.rglob("*.py")) if SRC.exists() else []
+def _py_files(check: str) -> list[Path]:
+    return _source_files(check, SRC, ("*.py",))
+
+
+def _source_files(check: str, folder: Path, patterns: tuple[str, ...]) -> list[Path]:
+    """列出 folder 底下符合的檔，並記下這項檢查掃了幾個；資料夾不存在時是 0 個。"""
+    files: list[Path] = []
+    if folder.is_dir():
+        for pattern in patterns:
+            files.extend(folder.rglob(pattern))
+    scan_counts.append((check, folder, len(files)))
+    return files
+
+
+def _report_scan_counts() -> None:
+    """印出每項檢查掃了幾個檔；資料夾不存在或 0 個檔時，每個資料夾加一則 WARNING（不中斷）。"""
+    print("\n📂 掃描數量：")
+    empty: dict[Path, list[str]] = {}
+    for check, folder, count in scan_counts:
+        print(f"  {check}：{_rel(folder)} 底下 {count} 個檔")
+        if count == 0:
+            empty.setdefault(folder, []).append(check)
+    for folder, checks in empty.items():
+        reason = "不存在" if not folder.is_dir() else "沒有符合的檔"
+        warning_findings.append(
+            f"沒有掃到檔案｜{_rel(folder)} {reason}｜{'、'.join(checks)} 什麼都沒檢查；"
+            "程式放在別的資料夾時，改本檔上方的路徑設定"
+        )
 
 
 def _shannon_bits(text: str) -> float:
@@ -211,7 +240,7 @@ def _git_tracked(rel: str) -> bool | None:
 
 
 def check_secrets_and_env_hygiene() -> None:
-    for f in _py_files():
+    for f in _py_files("S1 secret"):
         text = f.read_text(encoding="utf-8")
         for pat in _KNOWN_KEY_PATTERNS:
             for m in re.finditer(pat, text):
@@ -305,7 +334,7 @@ def _is_os_env_call(node: ast.Call) -> bool:
 
 def _collect_env_keys_from_src() -> set[str]:
     keys: set[str] = set()
-    for f in _py_files():
+    for f in _py_files("S2 envsync"):
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"))
         except SyntaxError:
@@ -418,7 +447,7 @@ def _is_dynamic_sql(arg: ast.expr) -> bool:
 
 
 def check_sql_string_concat() -> None:
-    for f in _py_files():
+    for f in _py_files("S3 sql"):
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"))
         except SyntaxError:
@@ -453,11 +482,9 @@ _FRONTEND_GLOBS = ("*.ts", "*.tsx", "*.js", "*.jsx")
 
 
 def check_localstorage_sensitive() -> None:
-    if not FRONTEND_SRC or not FRONTEND_SRC.exists():
-        return  # 無前端目錄：此檢查不適用
-    files: list[Path] = []
-    for glob in _FRONTEND_GLOBS:
-        files += list(FRONTEND_SRC.rglob(glob))
+    if not FRONTEND_SRC:
+        return  # 設成 None 表示沒有前端：此檢查不適用，也不計數
+    files = _source_files("S4 localstorage", FRONTEND_SRC, _FRONTEND_GLOBS)
     for f in files:
         for i, line in enumerate(_lines(f), 1):
             for m in _LS_SETITEM.finditer(line):
@@ -546,7 +573,7 @@ def _has_auth_dep(func: ast.AST) -> bool:
 
 def check_endpoint_auth() -> None:
     public = {_norm_route(p) for p in PUBLIC_ROUTES}
-    for f in _py_files():
+    for f in _py_files("S5 endpoint"):
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"))
         except SyntaxError:
@@ -609,7 +636,7 @@ def _detail_leaks_exception(value: ast.expr) -> bool:
 
 
 def check_error_leak() -> None:
-    for f in _py_files():
+    for f in _py_files("S6 errleak"):
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"))
         except SyntaxError:
@@ -682,7 +709,7 @@ def _weak_hash_algo(node: ast.AST) -> str | None:
 
 
 def check_weak_hash() -> None:
-    for f in _py_files():
+    for f in _py_files("S7 hash"):
         rows = _lines(f)
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"))
@@ -740,7 +767,7 @@ def _is_random_call(node: ast.AST) -> bool:
 
 
 def check_weak_rng_tokens() -> None:
-    for f in _py_files():
+    for f in _py_files("S8 rng"):
         rows = _lines(f)
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"))
@@ -779,7 +806,7 @@ def check_weak_rng_tokens() -> None:
 
 
 def check_schemaless_request() -> None:
-    for f in _py_files():
+    for f in _py_files("S9 rawbody"):
         try:
             tree = ast.parse(f.read_text(encoding="utf-8"))
         except SyntaxError:
@@ -818,6 +845,7 @@ def main() -> int:
     check_weak_hash()  # S7 → ERROR/WARNING
     check_weak_rng_tokens()  # S8 → ERROR/WARNING
     check_schemaless_request()  # S9 → ERROR
+    _report_scan_counts()  # 掃到 0 個檔 → WARNING
 
     if error_findings:
         print(f"\n🔴 ERROR（必須修復，阻擋 commit）：共 {len(error_findings)} 個")
