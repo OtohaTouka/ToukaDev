@@ -1853,3 +1853,25 @@ def test_framework_entrypoint_runs_f17_and_retains_existing_guards(
     )
     assert guard_framework.main() == 1
     assert guard_framework.errors == ["F17 failure"]
+
+
+# ADR-056 D3: every command line for the four progress scripts in
+# progress-record.md writes UTF-8 output (`-X utf8`), so agent tools on
+# Windows read it correctly. Each line is checked, not just one occurrence.
+PROGRESS_SCRIPT_RUN = re.compile(
+    r"\bpython(?P<middle>[^`\n]*?)assets/progress/"
+    r"(?P<script>render_progress|sync_progress|check_cleanup|delete_tmp)\.py"
+)
+
+
+def test_progress_record_runs_every_progress_script_with_utf8_output() -> None:
+    text = (ROOT / PROGRESS_RECORD).read_text(encoding="utf-8")
+    runs = list(PROGRESS_SCRIPT_RUN.finditer(text))
+    assert {run.group("script") for run in runs} == {
+        "render_progress",
+        "sync_progress",
+        "check_cleanup",
+        "delete_tmp",
+    }
+    for run in runs:
+        assert re.search(r"(?:^|\s)-X utf8\s", run.group("middle")), run.group(0)
