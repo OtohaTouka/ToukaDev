@@ -544,7 +544,7 @@ REQUIRED_OBLIGATIONS = (
         "工具自己的快取不自動刪除，只在收尾時提醒人類已知的位置與大小。",
     ),
     # Fourteenth improvement run (ADR-056): approved items 1 (two sentences),
-    # 2 (option 乙), 3, 5, 6 (option 甲) and 12.
+    # 2 (follow-up plans still go to the human), 3, 5, 6 (rules only) and 12.
     (
         "dev-workflow/references/supervisor-delegation.md",
         "執行者不往下派工，但可以提議後續工作；人類按開始的後續工作是新任務，照上一句由人類核准它的一頁計畫，回報與問題仍找原主代理。",

@@ -371,6 +371,7 @@ ToukaDev/
 │   ├── test_check_cleanup.py   ← 清理前檢查程式測試
 │   ├── test_tmp_delete.py      ← 暫存資料夾刪除程式（delete_tmp.py）測試
 │   ├── test_sync_progress.py   ← 進度比對程式（sync_progress.py）測試
+│   ├── test_guard_templates.py ← project-init 守衛範本印出掃描數量的測試
 │   ├── test_root_toolchain.py  ← 根目錄 uv 工具鏈契約測試
 │   └── test_public_defaults.py ← 共同區塊不含個人偏好、範本的 CI 與 Docker 釘版且用 uv
 ├── scripts/

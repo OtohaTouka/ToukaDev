@@ -329,7 +329,8 @@ ROUTES = (
     *ASSET_ROUTES,
 )
 # ADR-056 (fourteenth improvement run): approved items 1 (two sentences),
-# 2 (option 乙), 3, 5, 6 (option 甲) and 12, each on a line of its own.
+# 2 (follow-up plans still go to the human), 3, 5, 6 (rules only) and 12,
+# each on a line of its own.
 IMPROVE_14_LINES = (
     (
         "dev-workflow/references/supervisor-delegation.md",

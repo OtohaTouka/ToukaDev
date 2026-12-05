@@ -93,7 +93,7 @@ if __name__ == "__main__":
     if sys.version_info < (3, 12):
         sys.exit("Python 3.12 or newer is required.")
     if len(sys.argv) != 4 or sys.argv[2] != "--task":
-        sys.exit("usage: python -I delete_tmp.py <tmp folder> --task <task code>")
+        sys.exit("usage: python -I -X utf8 delete_tmp.py <tmp folder> --task <task code>")
     root = checked_root(sys.argv[1], sys.argv[3])
     if root is None:
         sys.exit(1)

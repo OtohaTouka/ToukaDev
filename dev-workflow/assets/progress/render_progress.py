@@ -1,7 +1,7 @@
 """把 ToukaDev 的進度紀錄（Markdown）轉成本機網頁。
 
 用法：
-    python render_progress.py <進度紀錄.md 或 .toukadev/progress 資料夾>
+    python -X utf8 render_progress.py <進度紀錄.md 或 .toukadev/progress 資料夾>
 
 - 給一份紀錄：在旁邊產生同名 .html，並重產同資料夾的總覽 index.html
   （總覽讀資料夾內全部紀錄，但不重產其他紀錄的 .html）。

@@ -3603,7 +3603,8 @@ class OldDecisionMarkTests(TestCase):
         page = self.overview("進行中")
         self.assertEqual(page.find_all("span", cls="decision-old"), [])
 
-    def test_script_reveals_marks_older_than_the_limit(self) -> None:
+    def test_script_reads_the_old_mark_attributes(self) -> None:
+        # 只確認腳本讀這兩個屬性；顯示與否的比較在瀏覽器跑，測試沒有執行腳本。
         self.assertIn("data-old-epoch", rp.SCRIPT)
         self.assertIn("data-old-after", rp.SCRIPT)
 
