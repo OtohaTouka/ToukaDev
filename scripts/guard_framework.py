@@ -10,7 +10,8 @@ guard_framework.py｜ToukaDev 框架自身的一致性檢查
 檢查項目：
 F1. 多副本同步：根目錄 glossary.md ↔ project-init/assets/templates/glossary.md
     必須完全相同（ERROR）
-F2. 五個 SKILL.md 與程序檔引用的 assets/templates/、assets/progress/、references/ 檔案必須存在且不是空檔（ERROR）
+F2. 五個 SKILL.md 與程序檔引用的 assets/templates/、assets/progress/、
+    assets/mutation/、references/ 檔案必須存在且不是空檔（ERROR）
 F3. README.md「目錄結構」樹列出的每個路徑必須實際存在（ERROR）
 F4. 五個 SKILL.md 的 frontmatter 必須含 name 與 description，否則無法被自動載入（ERROR）
 F5. 磁碟與 Git 索引中的框架與範本規則檔必須精確命名為 AGENTS.md（ERROR）
@@ -566,6 +567,23 @@ REQUIRED_OBLIGATIONS = (
         "dev-workflow/references/supervisor-delegation.md",
         "人類定了合併先後時，前一個合併前不開自動合併，不靠「CI 應該會紅」擋。",
     ),
+    # Fifteenth improvement run (ADR-057): approved items 4, 6, 8 and 9.
+    (
+        "dev-workflow/references/planning.md",
+        "程式不支援的情況才自己寫，自己寫的也先檢查只碰得到複本，附同樣的內容並在審核包寫明原因；沒有這份輸出，也沒有寫明原因並附同樣內容的，退回。",
+    ),
+    (
+        "dev-workflow/references/planning.md",
+        "核准後停止線不變，預計會超過就當場停下問人類，只有人類能改停止線。",
+    ),
+    (
+        "dev-workflow/references/supervisor-delegation.md",
+        "替人類轉述，或在人類也會使用的對話、系統代送訊息前，先讀人類在那裡最新的話；人類要求等，或和要送的內容不一致時，不送、先問。",
+    ),
+    (
+        "dev-workflow/references/planning.md",
+        "每個 PR 各列一項，寫明是哪一個 PR、送什麼、幾次、上限多少；人類各自回覆，只對列出的那一次有效；內容、次數或上限有變就重新問。",
+    ),
     # DEV-B scope (ADR-039 D3): counted from the fork point, including what other
     # conversations or agents left on the same branch.
     (
@@ -1014,7 +1032,8 @@ def check_f1_copies() -> None:
 # 例外是安裝根佔位符（例如 `<dev-workflow 安裝根>/assets/progress/...`），其後仍是相對於本 skill 的路徑。
 PATH_PATTERN = re.compile(
     r"(?:(?<![A-Za-z0-9_\-/])|(?<=安裝根>/))"
-    r"(?:assets/templates|assets/progress|references)/[A-Za-z0-9_\-./]+"
+    r"(?:assets/templates|assets/progress|assets/mutation|references)/"
+    r"[A-Za-z0-9_\-./]+"
 )
 PROCEDURE_REFERENCE_PATHS = (
     "dev-workflow/references/supervisor-delegation.md",

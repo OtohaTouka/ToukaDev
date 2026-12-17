@@ -329,6 +329,8 @@ ToukaDev/
 ├── dev-workflow/
 │   ├── README.md
 │   ├── SKILL.md
+│   ├── assets/mutation/        ← 改壞驗證（只改得到驗證用複本）
+│   │   └── run_mutations.py    ← 故意改壞程式，確認測試抓得到
 │   ├── assets/progress/        ← 本機進度網頁
 │   │   ├── render_progress.py  ← 把進度紀錄轉成網頁（Python 標準函式庫）
 │   │   ├── check_cleanup.py    ← 清理前檢查（只檢查、不刪除）
@@ -371,6 +373,7 @@ ToukaDev/
 │   ├── test_check_cleanup.py   ← 清理前檢查程式測試
 │   ├── test_tmp_delete.py      ← 暫存資料夾刪除程式（delete_tmp.py）測試
 │   ├── test_sync_progress.py   ← 進度比對程式（sync_progress.py）測試
+│   ├── test_run_mutations.py   ← 改壞驗證程式（run_mutations.py）測試
 │   ├── test_guard_templates.py ← project-init 守衛範本印出掃描數量的測試
 │   ├── test_root_toolchain.py  ← 根目錄 uv 工具鏈契約測試
 │   └── test_public_defaults.py ← 共同區塊不含個人偏好、範本的 CI 與 Docker 釘版且用 uv

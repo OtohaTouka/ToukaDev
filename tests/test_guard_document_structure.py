@@ -134,6 +134,7 @@ PROGRESS_ASSETS = (
     "assets/progress/delete_tmp.py",
     "assets/progress/sync_progress.py",
 )
+MUTATION_SCRIPT = "assets/mutation/run_mutations.py"
 # Improvement-loop Skill (ADR-036), fixed verbatim from the approved plan v3 §3.
 SKILLS = (
     "project-init",
@@ -355,6 +356,26 @@ IMPROVE_14_LINES = (
         "人類定了合併先後時，前一個合併前不開自動合併，不靠「CI 應該會紅」擋。",
     ),
 )
+# ADR-057 (fifteenth improvement run): approved items 4, 6, 8 and 9, each on a
+# line of its own.
+IMPROVE_15_LINES = (
+    (
+        "dev-workflow/references/planning.md",
+        "程式不支援的情況才自己寫，自己寫的也先檢查只碰得到複本，附同樣的內容並在審核包寫明原因；沒有這份輸出，也沒有寫明原因並附同樣內容的，退回。",
+    ),
+    (
+        "dev-workflow/references/planning.md",
+        "核准後停止線不變，預計會超過就當場停下問人類，只有人類能改停止線。",
+    ),
+    (
+        "dev-workflow/references/supervisor-delegation.md",
+        "替人類轉述，或在人類也會使用的對話、系統代送訊息前，先讀人類在那裡最新的話；人類要求等，或和要送的內容不一致時，不送、先問。",
+    ),
+    (
+        "dev-workflow/references/planning.md",
+        "每個 PR 各列一項，寫明是哪一個 PR、送什麼、幾次、上限多少；人類各自回覆，只對列出的那一次有效；內容、次數或上限有變就重新問。",
+    ),
+)
 LINE_OBLIGATIONS = (
     (
         "project-init/references/supervised-initialization.md",
@@ -497,6 +518,7 @@ LINE_OBLIGATIONS = (
     *QUICK_STOP_OBLIGATIONS,
     *ASSET_OBLIGATIONS,
     *IMPROVE_14_LINES,
+    *IMPROVE_15_LINES,
 )
 IMPROVE_13_FRAGMENTS = (
     (
@@ -1439,6 +1461,22 @@ def test_f2_rejects_missing_or_empty_progress_asset(tmp_path: Path, asset: str) 
     )
     write(tmp_path, f"dev-workflow/{asset}", "# content\n")
     assert f2_errors(tmp_path) == []
+
+
+@pytest.mark.parametrize("content", [None, " \n"])
+def test_f2_rejects_missing_or_empty_mutation_script(
+    tmp_path: Path, content: str | None
+) -> None:
+    """planning.md names the program behind the install-root placeholder."""
+    write_f2_sandbox(tmp_path, "# 進度紀錄\n")
+    write(
+        tmp_path,
+        "dev-workflow/references/planning.md",
+        f"`python -I <dev-workflow 安裝根>/{MUTATION_SCRIPT} <清單> --copy <複本>`\n",
+    )
+    if content is not None:
+        write(tmp_path, f"dev-workflow/{MUTATION_SCRIPT}", content)
+    assert any(MUTATION_SCRIPT in error for error in f2_errors(tmp_path))
 
 
 def test_f2_still_ignores_cross_skill_full_paths(tmp_path: Path) -> None:
