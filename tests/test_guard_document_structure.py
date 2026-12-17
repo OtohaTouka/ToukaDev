@@ -80,8 +80,6 @@ QUICK_COMMAND_OBLIGATIONS = (
         (path, line)
         for path in (
             "project-init/assets/templates/AGENTS.md",
-            "examples/fastapi-todo-api/AGENTS.md",
-            "examples/line-bot/AGENTS.md",
         )
         for line in (
             "- `uv run python scripts/guard_all.py`",
@@ -105,8 +103,6 @@ QUICK_STOP_OBLIGATIONS = (
         )
         for path in (
             "project-init/assets/templates/AGENTS.md",
-            "examples/fastapi-todo-api/AGENTS.md",
-            "examples/line-bot/AGENTS.md",
         )
     ),
 )
@@ -247,7 +243,7 @@ ASSET_OBLIGATIONS = (
         "參考素材本身不進 repo（含 LFS）：放專案宣告的參考庫，repo 只存清單（來源、授權、SHA-256、大小）與量測設定。",
     ),
 )
-# Shared-baseline line in the 文件協議 list of all four AGENTS.md copies. The
+# Shared-baseline line in the 文件協議 list of both AGENTS.md copies. The
 # guard's fragments lock each clause's text only; that one 文件協議 item equals
 # this whole line (nothing added, inserted or moved) is checked by
 # test_agents_hold_improvement_baseline_line_in_document_protocol.
@@ -268,8 +264,6 @@ IMPROVEMENT_BASELINE_FRAGMENTS = tuple(
 AGENTS_COPIES = (
     "AGENTS.md",
     "project-init/assets/templates/AGENTS.md",
-    "examples/fastapi-todo-api/AGENTS.md",
-    "examples/line-bot/AGENTS.md",
 )
 # Every F2 document: the Skill cores plus these procedure documents.
 REFERENCE_PATHS = (
@@ -607,8 +601,6 @@ CHECKPOINT_HEADINGS = (
 )
 CURRENT = (
     "HANDOVER.md",
-    "examples/fastapi-todo-api/HANDOVER.md",
-    "examples/line-bot/HANDOVER.md",
     "project-init/assets/templates/HANDOVER.md",
 )
 CURRENT_HEADINGS = ("目前狀態", "下一步", "阻礙", "精確入口", "授權邊界")
@@ -629,8 +621,6 @@ LINK_SECTIONS = (
     ),
     ("docs/interface/README.md", None),
     ("docs/ssot/README.md", "## 精確導航"),
-    ("examples/fastapi-todo-api/docs/ssot/README.md", "## 精確導航"),
-    ("examples/line-bot/docs/ssot/README.md", "## 精確導航"),
 )
 
 
@@ -789,15 +779,13 @@ def test_guard_inventories_cover_steps_trim_contract() -> None:
 
 
 def test_quick_commands_cover_every_agents_copy() -> None:
-    """Root AGENTS has one command line; the template and examples three each."""
+    """Root AGENTS has one command line; the template has three."""
     counts = {path: 0 for path in AGENTS_COPIES}
     for path, _ in QUICK_COMMAND_OBLIGATIONS:
         counts[path] += 1
     assert counts == {
         "AGENTS.md": 1,
         "project-init/assets/templates/AGENTS.md": 3,
-        "examples/fastapi-todo-api/AGENTS.md": 3,
-        "examples/line-bot/AGENTS.md": 3,
     }
 
 

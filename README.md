@@ -216,8 +216,8 @@ Skills 是工具無關的（tool-agnostic）。只要工具支援讀取 SKILL.md
 ## 開發 ToukaDev framework
 
 根目錄是由 uv 管理的 non-package Python project。Python minor version、uv 版本、測試與靜態檢查
-依賴分別由 `.python-version`、`pyproject.toml` 與 `uv.lock` 管理；不得改用全域 pytest／Ruff 或
-examples 的虛擬環境。uv 要 0.12.1 以上；CI 固定用 0.12.1。貢獻方式見 [CONTRIBUTING.md](CONTRIBUTING.md)。
+依賴分別由 `.python-version`、`pyproject.toml` 與 `uv.lock` 管理；不得改用全域 pytest／Ruff。
+uv 要 0.12.1 以上；CI 固定用 0.12.1。貢獻方式見 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ```bash
 uv sync --locked
@@ -374,9 +374,8 @@ ToukaDev/
 │   ├── test_guard_templates.py ← project-init 守衛範本印出掃描數量的測試
 │   ├── test_root_toolchain.py  ← 根目錄 uv 工具鏈契約測試
 │   └── test_public_defaults.py ← 共同區塊不含個人偏好、範本的 CI 與 Docker 釘版且用 uv
-├── scripts/
-│   └── guard_framework.py      ← 框架一致性、AGENTS 命名、共同基線與程序標題檢查
-└── examples/                   ← 範例專案（fastapi-todo-api、line-bot）
+└── scripts/
+    └── guard_framework.py      ← 框架一致性、AGENTS 命名、共同基線與程序標題檢查
 ```
 
 ---

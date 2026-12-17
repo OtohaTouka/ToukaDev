@@ -9,22 +9,22 @@ guard_framework.py｜ToukaDev 框架自身的一致性檢查
 
 檢查項目：
 F1. 多副本同步：根目錄 glossary.md ↔ project-init/assets/templates/glossary.md
-    必須完全相同（ERROR）；examples/*/docs/glossary.md 與正本不同步（WARNING）
+    必須完全相同（ERROR）
 F2. 五個 SKILL.md 與程序檔引用的 assets/templates/、assets/progress/、references/ 檔案必須存在且不是空檔（ERROR）
 F3. README.md「目錄結構」樹列出的每個路徑必須實際存在（ERROR）
 F4. 五個 SKILL.md 的 frontmatter 必須含 name 與 description，否則無法被自動載入（ERROR）
-F5. 磁碟與 Git 索引中的框架、範本與 example 規則檔必須精確命名為 AGENTS.md（ERROR）
+F5. 磁碟與 Git 索引中的框架與範本規則檔必須精確命名為 AGENTS.md（ERROR）
     F5、F7 掃描磁碟時不進入 .git、.venv、.toukadev 等本機目錄（IGNORED_DIRECTORY_NAMES）。
 F6. 共同工程規則區塊必須同步，且保留核准的品質適用性義務與沙盒那行（ERROR）
 F7. 操作文件不得引用舊檔名 Agents.md，遷移紀錄須有明確豁免標記（ERROR）
 F8. DEV-A／DEV-B 審核協議、必要引用、預設模式、多代理明確同意與跨 session 授權規則必須存在（ERROR）
 F11. 審核 UX 漸進揭露、使用者可見名詞與舊 machine token 相容契約必須一致（ERROR）
-F17. 程序步驟與審核點標題、程序觸發行、必要義務句（含四份 AGENTS 的文件快速路徑命令行）、
+F17. 程序步驟與審核點標題、程序觸發行、必要義務句（含兩份 AGENTS 的文件快速路徑命令行）、
      交班固定標題與導航相對連結必須有效（ERROR）
 
 F9、F12–F16（Codex 審核機制守衛）已依 ADR-033 退役，編號保留不重用。
 F10（文件快速路徑 validation profile 的 JSON 宣告）已依 ADR-039 退役，編號保留不重用；
-四份 AGENTS 的命令行改由 F17 整行鎖定。
+兩份 AGENTS 的命令行改由 F17 整行鎖定。
 文件路由契約已依 ADR-034 退役；F17 只檢查可見行的有限文字契約。
 """
 
@@ -56,12 +56,10 @@ LEGACY_AGENTS_FILENAME = "Agents.md"
 CANONICAL_AGENTS_PATHS = (
     Path(AGENTS_FILENAME),
     Path("project-init/assets/templates") / AGENTS_FILENAME,
-    Path("examples/fastapi-todo-api") / AGENTS_FILENAME,
-    Path("examples/line-bot") / AGENTS_FILENAME,
 )
 SHARED_RULES_BEGIN = "<!-- toukadev:shared-rules:begin -->"
 SHARED_RULES_END = "<!-- toukadev:shared-rules:end -->"
-# Independent projection of the approved quality corpus. Equality of all four
+# Independent projection of the approved quality corpus. Equality of both
 # candidate blocks cannot authorize deleting a rule. This is a finite source
 # contract check, not a proof of SOLID or arbitrary prose semantics.
 QUALITY_REQUIRED_RULES = (
@@ -307,8 +305,6 @@ REVIEW_UX_GLOSSARY_ENTRIES = (
 REVIEW_UX_GLOSSARY_PATHS = (
     Path("glossary.md"),
     Path("project-init/assets/templates/glossary.md"),
-    Path("examples/fastapi-todo-api/docs/glossary.md"),
-    Path("examples/line-bot/docs/glossary.md"),
 )
 REVIEW_UX_CONSUMERS = (
     (Path("README.md"), ("精簡輸出模式", "文件快速路徑")),
@@ -327,9 +323,6 @@ REVIEW_UX_CONSUMERS = (
     (Path("project-init/assets/templates/AGENTS.md"), ("精簡輸出模式",)),
     (Path("project-init/assets/templates/mkdocs.yml"), ("小型專案初始化",)),
     (Path("debug-escalation/SKILL.md"), ("精簡輸出模式",)),
-    (Path("examples/README.md"), ("小型專案初始化",)),
-    (Path("examples/fastapi-todo-api/README.md"), ("小型專案初始化",)),
-    (Path("examples/line-bot/README.md"), ("小型專案初始化",)),
 )
 REQUIRED_SHARED_SESSION_RULES = (
     (
@@ -586,8 +579,6 @@ REQUIRED_OBLIGATIONS = (
         (path, line)
         for path in (
             "project-init/assets/templates/AGENTS.md",
-            "examples/fastapi-todo-api/AGENTS.md",
-            "examples/line-bot/AGENTS.md",
         )
         for line in (
             "- `uv run python scripts/guard_all.py`",
@@ -608,8 +599,6 @@ REQUIRED_OBLIGATIONS = (
         )
         for path in (
             "project-init/assets/templates/AGENTS.md",
-            "examples/fastapi-todo-api/AGENTS.md",
-            "examples/line-bot/AGENTS.md",
         )
     ),
     # Cleanup safety rules (ADR-035); nested list items keep their list marker.
@@ -936,16 +925,12 @@ CHECKPOINT_HEADINGS = (
 )
 CURRENT_DOCUMENTS = (
     "HANDOVER.md",
-    "examples/fastapi-todo-api/HANDOVER.md",
-    "examples/line-bot/HANDOVER.md",
     "project-init/assets/templates/HANDOVER.md",
 )
 CURRENT_HEADINGS = ("目前狀態", "下一步", "阻礙", "精確入口", "授權邊界")
 NAVIGATION_SECTIONS = (
     ("docs/interface/README.md", None),
     ("docs/ssot/README.md", "## 精確導航"),
-    ("examples/fastapi-todo-api/docs/ssot/README.md", "## 精確導航"),
-    ("examples/line-bot/docs/ssot/README.md", "## 精確導航"),
 )
 LEGACY_PRODUCERS = (
     "dev-workflow/references/delivery.md",
@@ -1021,12 +1006,6 @@ def check_f1_copies() -> None:
             "F1｜glossary.md 兩份正本不同步：根目錄 ↔ project-init/assets/templates/"
             "（改任一處必須同步另一處）"
         )
-    for example_glossary in sorted(ROOT.glob("examples/*/docs/glossary.md")):
-        if file_hash(example_glossary) != file_hash(canonical):
-            warnings.append(
-                f"F1｜{example_glossary.relative_to(ROOT).as_posix()} "
-                "與正本 glossary.md 不同步（範例快照，建議同步）"
-            )
 
 
 # ── F2. SKILL.md 引用的檔案必須存在 ──────────────────────────────
