@@ -161,6 +161,8 @@ def test_every_mutation_red_passes_and_leaves_the_copy_as_it_was(place: Place) -
     assert (place.copy / "calc.py").read_text(encoding="utf-8") == CALC
     assert git(place.copy, "status", "--porcelain") == ""
     assert place.runs == 3
+    # 改壞時編出來的 .pyc 可能比改回的檔活得更久，所以一個都不能留。
+    assert not (place.copy / "__pycache__").exists()
 
 
 def test_copy_made_from_a_tree_number_works(place: Place) -> None:
@@ -275,6 +277,12 @@ def test_folder_inside_a_copy_is_refused(place: Place) -> None:
     inner = place.copy / "sub"
     inner.mkdir()
     assert_refused(place, place.run(place.plan(ADD), inner), "拒絕")
+
+
+def test_copy_borrowing_the_git_folder_of_the_main_one_is_refused(place: Place) -> None:
+    (place.copy / ".git").rename(place.base / "own-git")
+    make_folder_link(place.copy / ".git", place.main / ".git")
+    assert_refused(place, place.run(place.plan(ADD)), "不是自己的資料夾")
 
 
 def test_path_that_links_to_the_main_folder_is_refused(place: Place) -> None:
@@ -481,6 +489,31 @@ def test_command_that_edits_the_mutated_file_is_noticed(place: Place) -> None:
     done = place.run(place.plan(ADD, command=[sys.executable, "-c", code]))
     assert done.returncode == 1
     assert "check.py" in done.stdout
+
+
+def test_command_that_changes_the_index_is_noticed(place: Place) -> None:
+    code = (
+        "import subprocess, sys, calc;"
+        "subprocess.run(['git', 'rm', '-q', '--cached', '.gitignore'], check=False);"
+        "open('.git/info/exclude', 'a').write('.gitignore\\n');"
+        "sys.exit(calc.add(1, 1) != 2)"
+    )
+    done = place.run(place.plan(ADD, command=[sys.executable, "-c", code]))
+    assert done.returncode == 1, done.stdout
+    assert "暫存區" in done.stdout
+
+
+def test_file_name_with_glob_characters_is_taken_literally(place: Place) -> None:
+    (place.main / "[id].py").write_text("PAGE = 1\n", encoding="utf-8", newline="\n")
+    git(place.main, "add", "--", ":(literal)[id].py")
+    git(place.main, "commit", "-q", "-m", "page")
+    copy = place.clone(place.main / ".toukadev" / "tmp" / "demo" / "page")
+    (copy / ".git" / "info" / "exclude").write_text("i.py\n", encoding="utf-8")
+    (copy / "i.py").write_text("PAGE = 1\n", encoding="utf-8")
+    code = "import sys; sys.exit('PAGE = 1' not in open('[id].py').read())"
+    page = {"name": "頁碼", "file": "[id].py", "old": "PAGE = 1", "new": "PAGE = 2"}
+    plan = place.plan(page, command=[sys.executable, "-c", code])
+    assert place.run(plan, copy).returncode == 0
 
 
 # ── 說明與程式對得上 ─────────────────────────────────────────────
