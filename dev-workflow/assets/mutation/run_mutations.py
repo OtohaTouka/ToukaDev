@@ -35,6 +35,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, NamedTuple, NoReturn
 
@@ -44,9 +46,18 @@ KILL_WAIT = 30
 POLL = 0.5  # Windows delivers Ctrl+C only between waits
 MAX_FAILURE_LINES = 3
 MAX_LINE = 300
-# Which test failed (pytest, Vitest, Jest), and why (pytest).
-FAILED_TEST = re.compile(r"^\s*(?:FAILED|SUBFAILED|ERROR|FAIL|×|✗|✕)")
-FAILED_DETAIL = re.compile(r"^E  ")
+# In this order: which test failed (pytest, Vitest, Jest), which could not run
+# (pytest; error logs look alike, so they come later), and why (pytest).
+FAILURE_LINES = (
+    re.compile(r"^\s*(?:FAILED|SUBFAILED|FAIL|×|✗|✕)"),
+    re.compile(r"^ERROR \S"),
+    re.compile(r"^E  "),
+)
+STOP_SIGNALS = [
+    getattr(signal, name)
+    for name in ("SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP")
+    if hasattr(signal, name)
+]
 # Repository-selecting variables would point git at another checkout.
 GIT_VARIABLES = (
     "GIT_DIR",
@@ -90,7 +101,7 @@ class Outcome(NamedTuple):
 
     def failure_lines(self) -> list[str]:
         found: list[str] = []
-        for pattern in (FAILED_TEST, FAILED_DETAIL):
+        for pattern in FAILURE_LINES:
             lines = [x.strip() for x in self.output.splitlines() if pattern.match(x)]
             found += [line[:MAX_LINE] for line in lines[:MAX_FAILURE_LINES]]
             if len(lines) > MAX_FAILURE_LINES:
@@ -265,11 +276,24 @@ def read_list(copy: Path, source: Path) -> tuple[list[Mutation], float]:
     return mutations, max(shared, *(mutation.timeout for mutation in mutations))
 
 
+@contextmanager
+def uninterrupted() -> Iterator[None]:
+    """Stopping a command and putting a file back must finish."""
+    before = {number: signal.signal(number, signal.SIG_IGN) for number in STOP_SIGNALS}
+    try:
+        yield
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+
 def stop_tree(process: subprocess.Popen[bytes]) -> None:
     """Stop the command and everything it started."""
     if sys.platform == "win32":
         subprocess.run(
-            ["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True
+            ["taskkill", "/T", "/F", "/PID", str(process.pid)],
+            capture_output=True,
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,  # Ctrl+C must not stop it
         )
     else:
         try:
@@ -301,7 +325,8 @@ def run_command(command: tuple[str, ...], copy: Path, timeout: float) -> Outcome
         finally:
             code = process.poll()
             if code is None:
-                stop_tree(process)
+                with uninterrupted():
+                    stop_tree(process)
         sink.seek(0)
         output = decode(sink.read())
     return Outcome(code, output, time.monotonic() - started)
@@ -323,7 +348,8 @@ def holds(mutation: Mutation, copy: Path, content: bytes) -> bool:
 def restore(mutation: Mutation) -> None:
     path = mutation.path
     try:
-        if real(path.parent) != path.parent or path.is_symlink():
+        linked = path.is_symlink() or (path.exists() and path.stat().st_nlink != 1)
+        if linked or real(path.parent) != path.parent:
             raise OSError("路徑現在通到別的地方")
         path.write_bytes(mutation.original)
         if path.read_bytes() != mutation.original:
@@ -341,7 +367,8 @@ def run_broken(mutation: Mutation, copy: Path) -> tuple[Outcome, bool]:
         outcome = run_command(mutation.command, copy, mutation.timeout)
         return outcome, holds(mutation, copy, mutation.broken)
     finally:
-        restore(mutation)
+        with uninterrupted():
+            restore(mutation)
 
 
 def judge(mutation: Mutation, outcome: Outcome, untouched: bool) -> tuple[bool, str]:
@@ -444,9 +471,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("list", help="改壞清單（JSON）")
     parser.add_argument("--copy", required=True, help="驗證用複本的位置")
     args = parser.parse_args(argv)
-    for name in ("SIGTERM", "SIGBREAK", "SIGHUP"):
-        if hasattr(signal, name):
-            signal.signal(getattr(signal, name), interrupt)
+    for number in STOP_SIGNALS:
+        if signal.getsignal(number) != signal.SIG_IGN:  # nohup ignores SIGHUP
+            signal.signal(number, interrupt)
     try:
         return work(args.list, args.copy)
     except Refused as exc:

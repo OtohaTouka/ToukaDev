@@ -6,6 +6,7 @@
 
 import importlib.util
 import json
+import locale
 import os
 import signal
 import subprocess
@@ -138,6 +139,17 @@ def assert_refused(place: Place, done: subprocess.CompletedProcess[str], why: st
     assert done.returncode == 2, done.stdout + done.stderr
     assert why in done.stdout
     assert place.runs == 0
+
+
+@pytest.fixture
+def signals_kept() -> Iterator[None]:
+    """在同一個行程裡呼叫 main() 會換掉訊號處理，測試後要換回來。"""
+    names = ("SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP")
+    numbers = [getattr(signal, name) for name in names if hasattr(signal, name)]
+    before = {number: signal.getsignal(number) for number in numbers}
+    yield
+    for number, handler in before.items():
+        signal.signal(number, handler)
 
 
 def load_script() -> ModuleType:
@@ -550,7 +562,10 @@ def test_interrupt_restores_the_file(place: Place) -> None:
         assert "a - b" in (place.copy / "calc.py").read_text(encoding="utf-8")
         stop = getattr(signal, "CTRL_BREAK_EVENT", signal.SIGINT)
         asked = time.monotonic()
-        running.send_signal(stop)
+        for _ in range(3):  # 像人急著連按幾次
+            if running.poll() is None:
+                running.send_signal(stop)
+            time.sleep(0.1)
         out, _ = running.communicate(timeout=60)
     assert time.monotonic() - asked < 40, "命令不理中斷時，也要在它自己結束之前停下"
     assert running.returncode == 130, out
@@ -559,6 +574,37 @@ def test_interrupt_restores_the_file(place: Place) -> None:
     assert_stopped(beat)
 
 
+@pytest.mark.usefixtures("signals_kept")
+def test_signals_are_ignored_only_while_cleaning_up(
+    place: Place, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """改回的途中再按一次 Ctrl+C，也要改完；平常則照樣中斷。"""
+    script = load_script()
+    write_bytes = Path.write_bytes
+    seen: list[object] = []
+
+    def watched(path: Path, data: bytes) -> int:
+        if path.name == "calc.py":
+            seen.append(signal.getsignal(signal.SIGINT))
+        return write_bytes(path, data)
+
+    monkeypatch.setenv("RUN_LOG", str(place.log))
+    monkeypatch.setattr(Path, "write_bytes", watched)
+    monkeypatch.chdir(place.base)
+    assert script.main([str(place.plan(ADD)), "--copy", str(place.copy)]) == 0
+    assert seen == [script.interrupt, signal.SIG_IGN]
+    assert signal.getsignal(signal.SIGINT) is script.interrupt
+
+
+@pytest.mark.usefixtures("signals_kept")
+def test_signal_that_was_already_ignored_stays_ignored(place: Place) -> None:
+    """例如用 nohup 執行時，關掉終端機不該中斷。"""
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    assert load_script().main([str(place.plan(ADD)), "--copy", str(place.main)]) == 2
+    assert signal.getsignal(signal.SIGTERM) is signal.SIG_IGN
+
+
+@pytest.mark.usefixtures("signals_kept")
 def test_file_that_cannot_be_restored_is_reported(
     place: Place, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -638,6 +684,21 @@ def test_folder_swapped_for_a_link_while_running_never_reaches_outside(
     assert ("開跑後變了" if moment == "baseline" else "沒有改回") in done.stdout
 
 
+def test_file_swapped_for_a_hard_link_is_not_written_back(place: Place) -> None:
+    outside = place.base / "unsaved.py"
+    outside.write_text("V = 1  # 還沒存的一行\n", encoding="utf-8")
+    before = outside.read_bytes()
+    code = (
+        "import os, sys, calc\n"
+        "if calc.add(1, 1) == 2: sys.exit(0)\n"
+        "os.remove('calc.py'); os.link(sys.argv[1], 'calc.py'); sys.exit(1)"
+    )
+    done = place.run(place.plan(ADD, command=[sys.executable, "-c", code, str(outside)]))
+    assert done.returncode == 1, done.stdout
+    assert "沒有改回" in done.stdout and "不要再用" in done.stdout
+    assert outside.read_bytes() == before
+
+
 def test_file_that_now_resolves_elsewhere_in_the_copy_is_not_written(place: Place) -> None:
     script = load_script()
     plan = place.plan(ADD, command=[sys.executable, "check.py"])
@@ -692,11 +753,28 @@ def test_report_names_the_failing_test_and_keeps_chinese_readable(place: Place) 
         "sys.exit(1)"
     )
     expected = {**ADD, "expect": "test_加法"}
-    done = place.run(place.plan(expected, command=[sys.executable, "-c", code]))
+    plan = place.plan(expected, command=[sys.executable, "-c", code])
+    try:  # 系統編碼印不出中文時（例如英文 Windows）才指定 UTF-8
+        "測試加法細節".encode(locale.getencoding())
+        done = place.run(plan)
+    except UnicodeEncodeError:
+        done = place.run(plan, PYTHONIOENCODING="utf-8")
     assert done.returncode == 0, done.stdout
     # 報告也會印出命令，所以連行首一起比。
     assert "\n   - FAILED tests/test_x.py::test_加法\n" in done.stdout
     assert "\n   - E   細節\n" in done.stdout and "另有 6 行" in done.stdout
+
+
+def test_error_logs_do_not_push_out_the_name_of_the_failing_test(place: Place) -> None:
+    code = (
+        "import sys, calc\n"
+        "if calc.add(1, 1) == 2: sys.exit(0)\n"
+        "print('ERROR    app:x.py:3 boom\\n' * 5 + 'ERROR: boom\\n' * 5)\n"
+        "print('FAILED tests/test_x.py::test_add')\n"
+        "sys.exit(1)"
+    )
+    done = place.run(place.plan(ADD, command=[sys.executable, "-c", code]))
+    assert "\n   - FAILED tests/test_x.py::test_add\n" in done.stdout
 
 
 # ── 說明與程式對得上 ─────────────────────────────────────────────
