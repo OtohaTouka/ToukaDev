@@ -89,6 +89,12 @@ schema 正本與 F10 已依 [ADR-039](../adr/ADR-039-13步驟程序精簡與審�
 全文）與導航段的相對連結（目標檔案須存在，不檢查 anchor）；F2 檢查程序引用。決策見
 [ADR-034](../adr/ADR-034-主代理代審為預設與審核儀式精簡.md)。
 
+## 改壞驗證
+
+怎麼做、證據要有什麼，以 `dev-workflow/references/planning.md` 3-4 為準；清單格式與拒絕條件以
+`dev-workflow/assets/mutation/run_mutations.py` 開頭的說明為準，由 `tests/test_run_mutations.py` 鎖住。決策見
+[ADR-057](../adr/ADR-057-第十五次改進任務.md)。
+
 ## 進度紀錄與暫存清理
 
 進度紀錄格式、進度網頁產生方式與暫存登記、清理規則的唯一正本為：
