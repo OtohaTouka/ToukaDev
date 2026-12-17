@@ -201,6 +201,7 @@ def test_red_for_another_reason_fails_when_expected_text_is_given(place: Place) 
 def test_red_without_expected_text_asks_for_a_human_check(place: Place) -> None:
     unsaid = place.run(place.plan(ADD, {**BIG, "expect": "test_is_big"})).stdout
     assert "2／2" in unsaid and "其中 1 項沒寫 expect，要人核對" in unsaid
+    assert "加法變減法" in unsaid and "（沒寫 expect，要人核對對不對得上）" in unsaid
     assert "要人核對" not in place.run(place.plan({**ADD, "expect": "test_add"})).stdout
 
 
@@ -637,6 +638,15 @@ def test_folder_swapped_for_a_link_while_running_never_reaches_outside(
     assert ("開跑後變了" if moment == "baseline" else "沒有改回") in done.stdout
 
 
+def test_file_that_now_resolves_elsewhere_in_the_copy_is_not_written(place: Place) -> None:
+    script = load_script()
+    plan = place.plan(ADD, command=[sys.executable, "check.py"])
+    [mutation], _ = script.read_list(place.copy, plan)
+    assert script.holds(mutation, place.copy, mutation.original)
+    elsewhere = mutation._replace(path=place.copy / "check.py")
+    assert not script.holds(elsewhere, place.copy, mutation.original)
+
+
 def test_command_that_edits_another_tracked_file_is_noticed(place: Place) -> None:
     code = "import sys, calc; open('check.py', 'a').write('#'); sys.exit(calc.add(1, 1) != 2)"
     done = place.run(place.plan(ADD, command=[sys.executable, "-c", code]))
@@ -684,8 +694,9 @@ def test_report_names_the_failing_test_and_keeps_chinese_readable(place: Place) 
     expected = {**ADD, "expect": "test_加法"}
     done = place.run(place.plan(expected, command=[sys.executable, "-c", code]))
     assert done.returncode == 0, done.stdout
-    assert "FAILED tests/test_x.py::test_加法" in done.stdout
-    assert "E   細節" in done.stdout and "另有 6 行" in done.stdout
+    # 報告也會印出命令，所以連行首一起比。
+    assert "\n   - FAILED tests/test_x.py::test_加法\n" in done.stdout
+    assert "\n   - E   細節\n" in done.stdout and "另有 6 行" in done.stdout
 
 
 # ── 說明與程式對得上 ─────────────────────────────────────────────
