@@ -560,7 +560,7 @@ def test_interrupt_restores_the_file(place: Place) -> None:
     ) as running:
         wait_for(beat)
         assert "a - b" in (place.copy / "calc.py").read_text(encoding="utf-8")
-        stop = getattr(signal, "CTRL_BREAK_EVENT", signal.SIGINT)
+        stop = getattr(signal, "CTRL_BREAK_EVENT", signal.SIGTERM)
         asked = time.monotonic()
         for _ in range(3):  # 像人急著連按幾次
             if running.poll() is None:
@@ -591,9 +591,25 @@ def test_signals_are_ignored_only_while_cleaning_up(
     monkeypatch.setenv("RUN_LOG", str(place.log))
     monkeypatch.setattr(Path, "write_bytes", watched)
     monkeypatch.chdir(place.base)
+    signal.signal(signal.SIGINT, signal.default_int_handler)  # 外層可能設成忽略
     assert script.main([str(place.plan(ADD)), "--copy", str(place.copy)]) == 0
     assert seen == [script.interrupt, signal.SIG_IGN]
     assert signal.getsignal(signal.SIGINT) is script.interrupt
+
+
+@pytest.mark.usefixtures("signals_kept")
+def test_another_interrupt_while_leaving_cannot_change_the_exit_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    script = load_script()
+
+    def interrupted(*_: object) -> int:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(script, "work", interrupted)
+    assert script.main(["list", "--copy", "copy"]) == 130
+    assert signal.getsignal(signal.SIGINT) == signal.SIG_IGN
+    assert signal.getsignal(signal.SIGTERM) == signal.SIG_IGN
 
 
 @pytest.mark.usefixtures("signals_kept")

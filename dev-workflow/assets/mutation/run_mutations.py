@@ -483,6 +483,8 @@ def main(argv: list[str] | None = None) -> int:
         say(f"❌ {exc}。這份複本不要再用，刪掉重建。")
         return 1
     except KeyboardInterrupt:
+        for number in STOP_SIGNALS:  # pressing again must not change the exit code
+            signal.signal(number, signal.SIG_IGN)
         say("\n中斷：檔案已改回並核對過，結果不完整。")
         return 130
 
