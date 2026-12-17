@@ -2,7 +2,7 @@
 
 > **作用域：** 本檔管理 ToukaDev 框架本身。所有正式規則檔都使用 `AGENTS.md`；框架層與專案層由所在目錄區分，不再以檔名大小寫區分。
 >
-> `project-init` 產生的新專案會在專案根目錄建立自己的 `AGENTS.md`。位於本 repo 的 examples 會同時受本檔與其子目錄 `AGENTS.md` 約束；獨立複製出去後，子目錄檔案就是該專案的根規則。
+> `project-init` 產生的新專案會在專案根目錄建立自己的 `AGENTS.md`。專案裡的子目錄另有 `AGENTS.md` 時，同時受父層與子目錄的檔案約束。
 
 <!-- toukadev:shared-rules:begin -->
 ## ToukaDev 共同工程基線

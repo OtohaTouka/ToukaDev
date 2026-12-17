@@ -31,15 +31,11 @@ QUALITY_SHARED_RULES = SHARED_RULES.replace("共同規則", "\n".join(QUALITY_RU
 QUALITY_AGENTS_PATHS = (
     "AGENTS.md",
     "project-init/assets/templates/AGENTS.md",
-    "examples/fastapi-todo-api/AGENTS.md",
-    "examples/line-bot/AGENTS.md",
 )
 TEST_REVIEW_PROTOCOL_PATH = Path("dev-workflow/references/review-protocol.md")
 TEST_CANONICAL_AGENTS_PATHS = (
     Path("AGENTS.md"),
     Path("project-init/assets/templates/AGENTS.md"),
-    Path("examples/fastapi-todo-api/AGENTS.md"),
-    Path("examples/line-bot/AGENTS.md"),
 )
 TEST_REVIEW_PROTOCOL_MARKERS = (
     "<!-- review-policy:default SUPERVISOR_DELEGATED -->",
@@ -172,8 +168,6 @@ TEST_REVIEW_UX_GLOSSARY_ENTRIES = (
 TEST_REVIEW_UX_GLOSSARY_PATHS = (
     Path("glossary.md"),
     Path("project-init/assets/templates/glossary.md"),
-    Path("examples/fastapi-todo-api/docs/glossary.md"),
-    Path("examples/line-bot/docs/glossary.md"),
 )
 TEST_REVIEW_UX_CONSUMERS = (
     (Path("README.md"), ("精簡輸出模式", "文件快速路徑")),
@@ -192,9 +186,6 @@ TEST_REVIEW_UX_CONSUMERS = (
     (Path("project-init/assets/templates/AGENTS.md"), ("精簡輸出模式",)),
     (Path("project-init/assets/templates/mkdocs.yml"), ("小型專案初始化",)),
     (Path("debug-escalation/SKILL.md"), ("精簡輸出模式",)),
-    (Path("examples/README.md"), ("小型專案初始化",)),
-    (Path("examples/fastapi-todo-api/README.md"), ("小型專案初始化",)),
-    (Path("examples/line-bot/README.md"), ("小型專案初始化",)),
 )
 TEST_SHARED_SESSION_RULES = (
     (
@@ -434,7 +425,8 @@ class SharedRulesGuardTests(TestCase):
                 violations = guard_framework.find_shared_rules_violations(root)
 
                 self.assertEqual(
-                    4, sum("quality-obligation" in item for item in violations)
+                    len(QUALITY_AGENTS_PATHS),
+                    sum("quality-obligation" in item for item in violations),
                 )
                 self.assertFalse(any("不同步" in item for item in violations))
 
@@ -450,7 +442,8 @@ class SharedRulesGuardTests(TestCase):
                 )
                 violations = guard_framework.find_shared_rules_violations(root)
                 self.assertEqual(
-                    4, sum("quality-obligation" in item for item in violations)
+                    len(QUALITY_AGENTS_PATHS),
+                    sum("quality-obligation" in item for item in violations),
                 )
 
     def test_quality_rule_only_in_comment_fence_or_outside_shared_block_is_rejected(
@@ -467,7 +460,8 @@ class SharedRulesGuardTests(TestCase):
                 self._write_quality_agents(root, source)
                 violations = guard_framework.find_shared_rules_violations(root)
                 self.assertEqual(
-                    4, sum("quality-obligation" in item for item in violations)
+                    len(QUALITY_AGENTS_PATHS),
+                    sum("quality-obligation" in item for item in violations),
                 )
 
     def test_non_react_project_can_keep_scoped_rules_and_project_commands(self) -> None:
@@ -484,8 +478,8 @@ class SharedRulesGuardTests(TestCase):
         with TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
             AgentsNamingGuardTests._write_all_agents_files(root)
-            example = root / "examples" / "line-bot" / "AGENTS.md"
-            example.write_text(
+            template = root / "project-init/assets/templates/AGENTS.md"
+            template.write_text(
                 SHARED_RULES.replace("共同規則", "不同規則"), encoding="utf-8"
             )
 
@@ -497,8 +491,8 @@ class SharedRulesGuardTests(TestCase):
         with TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
             AgentsNamingGuardTests._write_all_agents_files(root)
-            example = root / "examples" / "fastapi-todo-api" / "AGENTS.md"
-            example.write_text("# AGENTS.md\n", encoding="utf-8")
+            template = root / "project-init/assets/templates/AGENTS.md"
+            template.write_text("# AGENTS.md\n", encoding="utf-8")
 
             violations = guard_framework.find_shared_rules_violations(root)
 
@@ -573,7 +567,7 @@ class LocalDirectoryExclusionTests(TestCase):
             AgentsNamingGuardTests._write_all_agents_files(root)
             for name in sorted(guard_framework.IGNORED_DIRECTORY_NAMES):
                 (root / name / "nested").mkdir(parents=True)
-                (root / "examples" / name / "nested").mkdir(parents=True)
+                (root / "project-init" / name / "nested").mkdir(parents=True)
             ignored = guard_framework.IGNORED_DIRECTORY_NAMES
             scandir = os.scandir
             listed: list[Path] = []
@@ -591,7 +585,7 @@ class LocalDirectoryExclusionTests(TestCase):
                 guard_framework.find_agents_naming_violations(root, tracked_paths=[])
                 guard_framework.find_legacy_reference_violations(root)
 
-            self.assertIn(root / "examples", listed)
+            self.assertIn(root / "project-init", listed)
 
     def test_repository_root_inside_toukadev_is_still_scanned(self) -> None:
         """A worktree at `.toukadev/worktrees/<unit>/` checks its own files."""

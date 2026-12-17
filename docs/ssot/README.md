@@ -44,8 +44,6 @@
 
 1. `AGENTS.md`
 2. `project-init/assets/templates/AGENTS.md`
-3. `examples/fastapi-todo-api/AGENTS.md`
-4. `examples/line-bot/AGENTS.md`
 
 `scripts/guard_framework.py` 負責驗證磁碟與 Git 索引中的檔名，以及共同區塊同步。
 
@@ -53,7 +51,7 @@
 元件及 Custom Hooks 義務保留適用範圍；SOLID 依範式逐項提供證據或合理不適用理由。
 專案 spec 保存 INIT-B 核准的品質及骨架驗收條件，AGENTS 的「技術棧與執行命令」是實際命令
 正本並引用既有工具配置；quick 宣告只寫在 AGENTS 的「Quick validation profile」段，不由品質表另設一份。
-四份共同區塊的一致性與固定必要品質條款是有限文件契約，不代表任意程式已符合 SOLID。
+兩份共同區塊的一致性與固定必要品質條款是有限文件契約，不代表任意程式已符合 SOLID。
 
 初始化協作僅在兩個人類 gate 通過及明確委託後選用；共用委託及候選邊界仍由主代理程序管理。
 初始化專用正本、Debug 返回點及品質分層的理由見
@@ -78,16 +76,16 @@ action 與 uv required version 必須固定；lock 漂移時 fail closed，不�
 ## 文件快速路徑的命令宣告
 
 文件快速路徑 L3 要跑的命令，以最近作用域 `AGENTS.md` 的「Quick validation profile」段為正本，父子不合併：
-ToukaDev 根執行 `uv run --locked python scripts/guard_framework.py`；project-init 範本與兩個 examples 執行
-`guard_all.py`、`guard_security.py`，有 `mkdocs.yml` 時加跑 MkDocs。F17 整行鎖定這四份的命令行；原本的 JSON
+ToukaDev 根執行 `uv run --locked python scripts/guard_framework.py`；project-init 範本執行
+`guard_all.py`、`guard_security.py`，有 `mkdocs.yml` 時加跑 MkDocs。F17 整行鎖定這兩份的命令行；原本的 JSON
 schema 正本與 F10 已依 [ADR-039](../adr/ADR-039-13步驟程序精簡與審核小清尾.md) 退役。
 
 ## 按需程序
 
 各 Skill 的詳細程序依 SKILL.md 的程序觸發行按階段讀取；所有適用父子規則仍有效。
 `scripts/guard_framework.py` 的 F17 檢查步驟標題、審核點標題（整行、恰好一次、依序）、程序觸發行、
-必要義務句（整行比對、恰好一次；少數 AGENTS、SKILL 片段用包含比對）、四份 HANDOVER 的固定標題與
-「不是當次授權」聲明、程序文件不得再產生舊式 `docs/handover/` 日期交班檔，以及交班文件（四份 HANDOVER
+必要義務句（整行比對、恰好一次；少數 AGENTS、SKILL 片段用包含比對）、兩份 HANDOVER 的固定標題與
+「不是當次授權」聲明、程序文件不得再產生舊式 `docs/handover/` 日期交班檔，以及交班文件（兩份 HANDOVER
 全文）與導航段的相對連結（目標檔案須存在，不檢查 anchor）；F2 檢查程序引用。決策見
 [ADR-034](../adr/ADR-034-主代理代審為預設與審核儀式精簡.md)。
 
@@ -100,7 +98,7 @@ schema 正本與 F10 已依 [ADR-039](../adr/ADR-039-13步驟程序精簡與審�
 `dev-workflow/assets/progress/render_progress.py` 依這份格式產生網頁，不另定格式；網頁只是同一份紀錄的
 另一種呈現，不是第二份正本。程式依紀錄的表頭顯示，不另存表頭；`tests/test_render_progress.py` 驗證正本與
 `dev-workflow/assets/progress/example.md` 用的是同一組表頭，程式認得的必要區段與狀態值也和正本相同。
-supervisor-delegation 只保留必要句並指向正本；四份 `AGENTS.md` 共同區塊只保留一行登記與清理規則。
+supervisor-delegation 只保留必要句並指向正本；兩份 `AGENTS.md` 共同區塊只保留一行登記與清理規則。
 AI 可自動清理的項目與刪法只以正本列出的為準。暫存資料夾只用 `dev-workflow/assets/progress/delete_tmp.py` 刪除：
 刪之前在同一個程序裡重跑 `check_cleanup.py` 的 tmp 檢查，不另寫一份；每個條件由 `tests/test_tmp_delete.py` 鎖住。
 決策見 [ADR-035](../adr/ADR-035-本機進度網頁與暫存清理.md)、
@@ -135,7 +133,7 @@ AI 可自動清理的項目與刪法只以正本列出的為準。暫存資料�
 `improvement-loop/references/improvement-run.md`
 
 紀錄範本 `improvement-loop/assets/templates/lesson.md` 依記錄程序的格式，不另定格式。紀錄放在各專案本機的
-`.toukadev/lessons/`，不進版控；它是證據，不是授權，也不是 current。四份 `AGENTS.md` 共同區塊只保留一行
+`.toukadev/lessons/`，不進版控；它是證據，不是授權，也不是 current。兩份 `AGENTS.md` 共同區塊只保留一行
 記錄規則；supervisor-delegation 的派工範本「回報」欄只加「流程或規則造成的困難」一項，一頁計畫段只加
 「完成後要不要跑改進」一項並指向 improvement-run.md「啟動」。決策見
 [ADR-036](../adr/ADR-036-改進迴圈Skill與流程問題紀錄.md)、[ADR-041](../adr/ADR-041-第四次改進任務團隊分工改進迴圈與建置產物宣告.md)。
@@ -149,7 +147,7 @@ DEV-A 與 DEV-B 的審核模式、變更風險、reviewer 路由、明確同意�
 其他 Skills、README 與 `AGENTS.md` 只保留入口或不可違反的摘要，不得各自定義另一套完整流程。
 正本中的 `review-policy:critical-rules` 區塊保存不可弱化語義。
 `scripts/guard_framework.py` 的 F8 負責驗證必要標記、完整關鍵規則、有效使用端指令，
-以及四份 `AGENTS.md` 共同區塊的必要審核規則。
+以及兩份 `AGENTS.md` 共同區塊的必要審核規則。
 
 ### 審核 UX 與使用者可見名詞
 
@@ -164,9 +162,9 @@ DEV-A 與 DEV-B 的審核模式、變更風險、reviewer 路由、明確同意�
 - 「文件快速路徑」只處理純文件／typo，舊稱「`/quick`」仍可辨識；
 - 「小型專案初始化」是 project-init 的小型設定。
 
-`project-init/assets/templates/glossary.md` 必須與根正本完全一致；兩個 examples 的 glossary 也同步
-相同相容映射。`scripts/guard_framework.py` 的 F11 驗證呈現規則、摘要必要欄位與順序、
-四份 glossary 及 Skills、README、templates、examples 的 canonical 名稱。F11 不取代
+`project-init/assets/templates/glossary.md` 必須與根正本完全一致。
+`scripts/guard_framework.py` 的 F11 驗證呈現規則、摘要必要欄位與順序、
+兩份 glossary 及 Skills、README、templates 的 canonical 名稱。F11 不取代
 F8 的 reviewer 資格／通過條件，也不建立任何傳輸、reviewer、commit 或不可逆操作授權。
 
 完整決策與回復邊界見
