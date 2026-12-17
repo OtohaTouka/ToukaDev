@@ -99,7 +99,8 @@ class Place:
         return path
 
     def env(self, **extra: str) -> dict[str, str]:
-        kept = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        drop = ("GIT_", "PYTHONDONTWRITEBYTECODE", "PYTHONIOENCODING", "PYTHONUTF8")  # 外層設了會蓋掉要測的行為
+        kept = {k: v for k, v in os.environ.items() if not k.startswith(drop)}
         return {**kept, "RUN_LOG": str(self.log), **extra}
 
     def argv(self, plan: Path, copy: Path | None = None) -> list[str]:
@@ -160,7 +161,7 @@ def test_every_mutation_red_passes_and_leaves_the_copy_as_it_was(place: Place) -
     assert "2／2" in done.stdout
     assert (place.copy / "calc.py").read_text(encoding="utf-8") == CALC
     assert git(place.copy, "status", "--porcelain") == ""
-    assert place.runs == 3
+    assert place.runs == 4  # 基準、兩項改壞、最後再一次基準
     # 改壞時編出來的 .pyc 可能比改回的檔活得更久，所以一個都不能留。
     assert not (place.copy / "__pycache__").exists()
 
@@ -198,8 +199,31 @@ def test_red_for_another_reason_fails_when_expected_text_is_given(place: Place) 
 
 
 def test_red_without_expected_text_asks_for_a_human_check(place: Place) -> None:
-    assert "要人核對" in place.run(place.plan(ADD)).stdout
+    unsaid = place.run(place.plan(ADD, {**BIG, "expect": "test_is_big"})).stdout
+    assert "2／2" in unsaid and "其中 1 項沒寫 expect，要人核對" in unsaid
     assert "要人核對" not in place.run(place.plan({**ADD, "expect": "test_add"})).stdout
+
+
+def test_expected_text_already_in_the_green_baseline_is_refused(place: Place) -> None:
+    done = place.run(place.plan({**ADD, "expect": "all passed"}))
+    assert done.returncode == 2, done.stdout
+    assert "基準的輸出裡本來就有" in done.stdout
+    assert place.runs == 1
+
+
+def test_state_left_by_a_mutation_is_found_by_the_last_baseline(place: Place) -> None:
+    (place.copy / ".git" / "info" / "exclude").write_text("stuck\n", encoding="utf-8")
+    code = (
+        "import sys, calc\n"
+        "from pathlib import Path\n"
+        "if calc.add(1, 1) != 2: Path('stuck').write_text('x')\n"
+        "sys.exit(Path('stuck').exists())"
+    )
+    harmless = {"name": "無害", "file": "calc.py", "old": "n > 10", "new": "n >= 11"}
+    plan = place.plan(ADD, harmless, command=[sys.executable, "-c", code])
+    done = place.run(plan)
+    assert done.returncode == 1, done.stdout
+    assert "跑完後基準不是綠的" in done.stdout
 
 
 def test_each_mutation_can_have_its_own_command_and_baseline(place: Place) -> None:
@@ -207,7 +231,7 @@ def test_each_mutation_can_have_its_own_command_and_baseline(place: Place) -> No
     done = place.run(place.plan(ADD, own))
     assert done.returncode == 0, done.stdout
     assert done.stdout.count("基準：exit 0") == 2
-    assert place.runs == 4
+    assert place.runs == 6
 
 
 def test_crlf_file_is_matched_and_restored_byte_for_byte(place: Place) -> None:
@@ -240,12 +264,25 @@ def test_main_folder_with_a_local_origin_is_refused(place: Place) -> None:
     assert_refused(place, place.run(place.plan(ADD), place.main), ".toukadev/tmp")
 
 
-@pytest.mark.parametrize("folder", ["worktrees/unit", "tmp/demo/unit"])
-def test_linked_worktree_is_refused_wherever_it_is(place: Place, folder: str) -> None:
+@pytest.mark.parametrize(
+    ("folder", "why"),
+    [("worktrees/unit", ".toukadev/tmp"), ("tmp/demo/unit", "不是自己的資料夾")],
+)
+def test_linked_worktree_is_refused_wherever_it_is(
+    place: Place, folder: str, why: str
+) -> None:
+    bare = place.base / "upstream.git"
+    git(place.base, "clone", "-q", "--bare", str(place.main), str(bare))
+    git(place.main, "remote", "add", "origin", str(bare))
     linked = place.main / ".toukadev" / folder
     git(place.main, "worktree", "add", "-q", "--detach", str(linked))
-    assert_refused(place, place.run(place.plan(ADD), linked), "拒絕")
+    assert_refused(place, place.run(place.plan(ADD), linked), why)
     assert (linked / "calc.py").read_text(encoding="utf-8") == CALC
+
+
+def test_the_tmp_folder_itself_is_refused(place: Place) -> None:
+    other = place.clone(place.base / "other" / ".toukadev" / "tmp")
+    assert_refused(place, place.run(place.plan(ADD), other), ".toukadev/tmp")
 
 
 def test_clone_outside_the_tmp_folder_is_refused(place: Place) -> None:
@@ -276,7 +313,7 @@ def test_folder_listed_as_a_worktree_of_its_origin_is_refused(place: Place) -> N
 def test_folder_inside_a_copy_is_refused(place: Place) -> None:
     inner = place.copy / "sub"
     inner.mkdir()
-    assert_refused(place, place.run(place.plan(ADD), inner), "拒絕")
+    assert_refused(place, place.run(place.plan(ADD), inner), "不是自己的資料夾")
 
 
 def test_copy_borrowing_the_git_folder_of_the_main_one_is_refused(place: Place) -> None:
@@ -345,8 +382,10 @@ def test_absolute_path_inside_the_copy_is_accepted(place: Place) -> None:
 
 
 def test_file_reached_through_a_linked_folder_is_refused(place: Place) -> None:
-    make_folder_link(place.copy / "__pycache__", place.main)
-    done = place.run(place.plan({**ADD, "file": "__pycache__/calc.py"}))
+    # 規則不能以 / 結尾：symlink 不算資料夾，會先被當成未追蹤的檔擋下。
+    (place.copy / ".git" / "info" / "exclude").write_text("linked\n", encoding="utf-8")
+    make_folder_link(place.copy / "linked", place.main)
+    done = place.run(place.plan({**ADD, "file": "linked/calc.py"}))
     assert_refused(place, done, "不在複本裡")
 
 
@@ -356,6 +395,16 @@ def test_untracked_or_git_internal_file_is_refused(place: Place) -> None:
     assert_refused(place, ignored, "沒有被版控追蹤")
     internal = {**ADD, "file": ".git/config", "old": "[core]", "new": "[cor]"}
     assert_refused(place, place.run(place.plan(internal)), "沒有被版控追蹤")
+
+
+def test_folder_as_target_is_refused(place: Place) -> None:
+    (place.main / "pkg").mkdir()
+    (place.main / "pkg" / "m.py").write_text("a + b\n", encoding="utf-8", newline="\n")
+    git(place.main, "add", "--", "pkg/m.py")
+    git(place.main, "commit", "-q", "-m", "pkg")
+    copy = place.clone(place.main / ".toukadev" / "tmp" / "demo" / "pkg")
+    done = place.run(place.plan({**ADD, "file": "pkg"}), copy)
+    assert_refused(place, done, "不是一般檔案")
 
 
 def test_hard_linked_file_is_refused(place: Place) -> None:
@@ -406,6 +455,31 @@ def test_red_baseline_stops_before_any_mutation(place: Place) -> None:
     assert "加法變減法" not in done.stdout
 
 
+def test_program_given_by_a_relative_path_is_looked_up_in_the_copy(place: Place) -> None:
+    name = "tool.cmd" if IS_WINDOWS else "tool.sh"
+    body = f'@"{sys.executable}" check.py\n' if IS_WINDOWS else '#!/bin/sh\nexec "$PY" check.py\n'
+    (place.main / "bin").mkdir()
+    (place.main / "bin" / name).write_text(body, encoding="utf-8")
+    (place.main / "bin" / name).chmod(0o755)
+    git(place.main, "add", "--chmod=+x", "--", f"bin/{name}")
+    git(place.main, "commit", "-q", "-m", "tool")
+    copy = place.clone(place.main / ".toukadev" / "tmp" / "demo" / "tool")
+    (place.base / "bin").mkdir()  # 從這裡執行；這裡的同名檔不能被拿去用
+    decoy = place.base / "bin" / name
+    decoy.write_text("@exit 0\n" if IS_WINDOWS else "#!/bin/sh\nexit 0\n", encoding="utf-8")
+    decoy.chmod(0o755)
+    done = place.run(place.plan(ADD, command=[f"bin/{name}"]), copy, PY=sys.executable)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert place.runs == 3
+
+
+def test_very_long_output_line_is_cut(place: Place) -> None:
+    code = "import sys, calc; print('FAILED ' + 'x' * 200000); sys.exit(calc.add(1, 1) != 2)"
+    done = place.run(place.plan(ADD, command=[sys.executable, "-c", code]))
+    assert done.returncode == 0, done.stdout[:500]
+    assert max(len(line) for line in done.stdout.splitlines()) < 2000
+
+
 def test_command_that_does_not_exist_is_reported(place: Place) -> None:
     done = place.run(place.plan(ADD, command=["no-such-program-xyz"]))
     assert_refused(place, done, "no-such-program-xyz")
@@ -413,11 +487,15 @@ def test_command_that_does_not_exist_is_reported(place: Place) -> None:
 
 # ── 一定改回 ─────────────────────────────────────────────────────
 
-SLOW = """import os, subprocess, sys, time
+SLOW = """import os, signal, subprocess, sys, time
 import calc
 if calc.add(1, 1) == 2:
     sys.exit(0)
-beat = "import os, time\\nwhile True:\\n    open(os.environ['BEAT'], 'a').write('x'); time.sleep(0.05)"
+# 命令不理中斷訊號；它開的程式最多活 60 秒，測試失敗也不會留下來。
+for name in ("SIGINT", "SIGTERM", "SIGBREAK"):
+    if hasattr(signal, name):
+        signal.signal(getattr(signal, name), signal.SIG_IGN)
+beat = "import os, signal, time\\nfor n in ('SIGINT', 'SIGBREAK'):\\n    hasattr(signal, n) and signal.signal(getattr(signal, n), signal.SIG_IGN)\\nfor _ in range(1200):\\n    open(os.environ['BEAT'], 'a').write('x'); time.sleep(0.05)"
 subprocess.Popen([sys.executable, "-c", beat])
 time.sleep(60)
 """
@@ -431,21 +509,22 @@ def wait_for(path: Path, seconds: float = 30) -> None:
 
 
 def assert_stopped(beat: Path) -> None:
-    """子程序的子程序也要停：等到大小不再變（上限寬，不靠剛好的時間）。"""
+    """命令開出來的程式也要停。它每 0.05 秒寫一次，連續 3 秒沒變大才算停。"""
+    wait_for(beat)
     limit = time.monotonic() + 30
-    last = -1
-    while time.monotonic() < limit:
-        size = beat.stat().st_size
-        if size == last:
-            return
-        last = size
-        time.sleep(0.5)
-    pytest.fail("逾時或中斷後，命令開出來的程式還在跑")
+    size, since = -1, time.monotonic()
+    while time.monotonic() - since < 3:
+        assert time.monotonic() < limit, "命令開出來的程式還在跑"
+        if (now := beat.stat().st_size) != size:
+            size, since = now, time.monotonic()
+        time.sleep(0.1)
 
 
 def test_timeout_restores_the_file_and_stops_the_whole_command(place: Place) -> None:
     beat = place.base / "beat"
-    plan = place.plan(ADD, command=[sys.executable, "-c", SLOW], timeout=5)
+    # 只縮短改壞那次的上限；基準用整份清單的上限，機器忙也不會假紅。
+    slow = {**ADD, "timeout": 10}
+    plan = place.plan(slow, command=[sys.executable, "-c", SLOW], timeout=120)
     done = place.run(plan, BEAT=str(beat))
     assert done.returncode == 1, done.stdout + done.stderr
     assert "逾時" in done.stdout
@@ -455,7 +534,7 @@ def test_timeout_restores_the_file_and_stops_the_whole_command(place: Place) -> 
 
 def test_interrupt_restores_the_file(place: Place) -> None:
     beat = place.base / "beat"
-    plan = place.plan(ADD, command=[sys.executable, "-c", SLOW], timeout=60)
+    plan = place.plan(ADD, command=[sys.executable, "-c", SLOW], timeout=120)
     flags = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     with subprocess.Popen(
         place.argv(plan),
@@ -469,12 +548,33 @@ def test_interrupt_restores_the_file(place: Place) -> None:
         wait_for(beat)
         assert "a - b" in (place.copy / "calc.py").read_text(encoding="utf-8")
         stop = getattr(signal, "CTRL_BREAK_EVENT", signal.SIGINT)
+        asked = time.monotonic()
         running.send_signal(stop)
         out, _ = running.communicate(timeout=60)
+    assert time.monotonic() - asked < 40, "命令不理中斷時，也要在它自己結束之前停下"
     assert running.returncode == 130, out
     assert "中斷" in out
     assert (place.copy / "calc.py").read_text(encoding="utf-8") == CALC
     assert_stopped(beat)
+
+
+def test_file_that_cannot_be_restored_is_reported(
+    place: Place, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    script = load_script()
+    write_bytes = Path.write_bytes
+
+    def locked(path: Path, data: bytes) -> int:
+        if path.name == "calc.py" and data == CALC.encode():
+            raise PermissionError("檔案被別的程式鎖住")
+        return write_bytes(path, data)
+
+    monkeypatch.setenv("RUN_LOG", str(place.log))
+    monkeypatch.setattr(Path, "write_bytes", locked)
+    monkeypatch.chdir(place.base)  # 程式會換到複本裡，測試後要換回來
+    assert script.main([str(place.plan(ADD)), "--copy", str(place.copy)]) == 1
+    out = capsys.readouterr().out
+    assert "沒有改回" in out and "calc.py" in out and "不要再用" in out
 
 
 def test_files_left_by_the_command_fail_the_run(place: Place) -> None:
@@ -485,6 +585,59 @@ def test_files_left_by_the_command_fail_the_run(place: Place) -> None:
 
 
 def test_command_that_edits_the_mutated_file_is_noticed(place: Place) -> None:
+    code = "import sys, calc; open('calc.py', 'a').write('#'); sys.exit(calc.add(1, 1) != 2)"
+    plan = place.plan({**ADD, "file": "calc.py"}, command=[sys.executable, "-c", code])
+    done = place.run(plan)
+    assert done.returncode == 2, done.stdout
+    assert "開跑後變了" in done.stdout
+
+
+def test_command_that_edits_only_the_broken_file_is_noticed(place: Place) -> None:
+    code = (
+        "import sys, calc\n"
+        "if calc.add(1, 1) == 2: sys.exit(0)\n"
+        "open('calc.py', 'a').write('#')\n"
+        "sys.exit(1)"
+    )
+    done = place.run(place.plan(ADD, command=[sys.executable, "-c", code]))
+    assert done.returncode == 1, done.stdout
+    assert "命令改了" in done.stdout
+    assert (place.copy / "calc.py").read_text(encoding="utf-8") == CALC
+
+
+@pytest.mark.parametrize("moment", ["baseline", "broken"])
+def test_folder_swapped_for_a_link_while_running_never_reaches_outside(
+    place: Place, moment: str
+) -> None:
+    """檢查要在寫入的那一刻：命令把資料夾換成連到主資料夾的連結也寫不出去。"""
+    outside = place.main / "sub" / "m.py"
+    outside.parent.mkdir()
+    outside.write_text("V = 1\n", encoding="utf-8", newline="\n")
+    git(place.main, "add", "--", "sub/m.py")
+    git(place.main, "commit", "-q", "-m", "sub")
+    copy = place.clone(place.main / ".toukadev" / "tmp" / "demo" / "swap")
+    outside.write_text("V = 1  # 主資料夾還沒存的改動\n", encoding="utf-8", newline="\n")
+    before = outside.read_bytes()
+    code = (
+        "import os, subprocess, sys\n"
+        "broken = 'V = 2' in open('sub/m.py').read()\n"
+        "if broken == (sys.argv[1] == 'broken'):\n"
+        "    os.rename('sub', '.git/sub-away')\n"
+        "    if os.name == 'nt':\n"
+        "        subprocess.run(['cmd', '/c', 'mklink', '/J', 'sub', sys.argv[2]], check=True)\n"
+        "    else:\n"
+        "        os.symlink(sys.argv[2], 'sub')\n"
+        "sys.exit(broken)"
+    )
+    command = [sys.executable, "-c", code, moment, str(place.main / "sub")]
+    mutation = {"name": "換資料夾", "file": "sub/m.py", "old": "V = 1", "new": "V = 2"}
+    done = place.run(place.plan(mutation, command=command), copy)
+    assert done.returncode != 0, done.stdout
+    assert outside.read_bytes() == before
+    assert ("開跑後變了" if moment == "baseline" else "沒有改回") in done.stdout
+
+
+def test_command_that_edits_another_tracked_file_is_noticed(place: Place) -> None:
     code = "import sys, calc; open('check.py', 'a').write('#'); sys.exit(calc.add(1, 1) != 2)"
     done = place.run(place.plan(ADD, command=[sys.executable, "-c", code]))
     assert done.returncode == 1
@@ -508,12 +661,31 @@ def test_file_name_with_glob_characters_is_taken_literally(place: Place) -> None
     git(place.main, "add", "--", ":(literal)[id].py")
     git(place.main, "commit", "-q", "-m", "page")
     copy = place.clone(place.main / ".toukadev" / "tmp" / "demo" / "page")
-    (copy / ".git" / "info" / "exclude").write_text("i.py\n", encoding="utf-8")
-    (copy / "i.py").write_text("PAGE = 1\n", encoding="utf-8")
     code = "import sys; sys.exit('PAGE = 1' not in open('[id].py').read())"
     page = {"name": "頁碼", "file": "[id].py", "old": "PAGE = 1", "new": "PAGE = 2"}
     plan = place.plan(page, command=[sys.executable, "-c", code])
     assert place.run(plan, copy).returncode == 0
+
+
+def test_untracked_file_whose_name_matches_a_tracked_one_is_refused(place: Place) -> None:
+    (place.copy / ".git" / "info" / "exclude").write_text("*alc.py\n", encoding="utf-8")
+    (place.copy / "[c]alc.py").write_text(CALC, encoding="utf-8")
+    done = place.run(place.plan({**ADD, "file": "[c]alc.py"}))
+    assert_refused(place, done, "沒有被版控追蹤")
+
+
+def test_report_names_the_failing_test_and_keeps_chinese_readable(place: Place) -> None:
+    code = (
+        "import sys, calc\n"
+        "if calc.add(1, 1) == 2: sys.exit(0)\n"
+        "print('\\n'.join(['E   細節'] * 9 + ['FAILED tests/test_x.py::test_加法']))\n"
+        "sys.exit(1)"
+    )
+    expected = {**ADD, "expect": "test_加法"}
+    done = place.run(place.plan(expected, command=[sys.executable, "-c", code]))
+    assert done.returncode == 0, done.stdout
+    assert "FAILED tests/test_x.py::test_加法" in done.stdout
+    assert "E   細節" in done.stdout and "另有 6 行" in done.stdout
 
 
 # ── 說明與程式對得上 ─────────────────────────────────────────────

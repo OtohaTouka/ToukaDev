@@ -361,6 +361,10 @@ IMPROVE_14_LINES = (
 IMPROVE_15_LINES = (
     (
         "dev-workflow/references/planning.md",
+        "它的輸出（複本路徑、commit、綠基準、變紅的是哪支測試（含失敗訊息）、結束時的檢查結果）就是證據表，由審的人核對，不只看寫的人說有。",
+    ),
+    (
+        "dev-workflow/references/planning.md",
         "程式不支援的情況才自己寫，自己寫的也先檢查只碰得到複本，附同樣的內容並在審核包寫明原因；沒有這份輸出，也沒有寫明原因並附同樣內容的，退回。",
     ),
     (
